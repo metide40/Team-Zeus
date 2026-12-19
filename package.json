@@ -11,7 +11,9 @@
     "dev": "concurrently -n backend,frontend,dashboard \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\" \"npm run dev --workspace=dashboard\"",
     "dev:backend": "npm run dev --workspace=backend",
     "dev:frontend": "npm run dev --workspace=frontend",
-    "dev:dashboard": "npm run dev --workspace=dashboard"
+    "dev:dashboard": "npm run dev --workspace=dashboard",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
   },
   "allowScripts": {
     "esbuild": true
