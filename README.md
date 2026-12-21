@@ -83,6 +83,120 @@ Open the applications:
 - Admin dashboard: http://localhost:5174
 - Backend health endpoint: http://localhost:5000/api/v1/health
 
+## Database Setup
+
+EchoMap Jimma uses PostgreSQL with PostGIS for relational and geospatial data storage.
+
+### Requirements
+
+- PostgreSQL 18
+- PostGIS 3.7.0 or a compatible version
+- PostGIS Topology extension
+
+### Local Database Configuration
+
+| Setting | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5432` |
+| Database | `echomap` |
+| Database owner | `echomap_user` |
+| Encoding | `UTF8` |
+| PostgreSQL | `18` |
+| PostGIS | `3.7.0` |
+| PostGIS Topology | `3.7.0` |
+
+### Create the Database and Role
+
+Open the PostgreSQL administrative shell:
+
+```bash
+sudo -u postgres psql
+```
+
+Create the dedicated application role:
+
+```sql
+CREATE ROLE echomap_user WITH LOGIN;
+```
+
+Set its password securely:
+
+```sql
+\password echomap_user
+```
+
+Create the application database:
+
+```sql
+CREATE DATABASE echomap OWNER echomap_user;
+```
+
+Exit PostgreSQL:
+
+```sql
+\q
+```
+
+### Enable PostGIS Extensions
+
+Connect to the EchoMap database:
+
+```bash
+sudo -u postgres psql -d echomap
+```
+
+Enable the extensions:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS postgis_topology;
+```
+
+Verify the installation:
+
+```sql
+SELECT PostGIS_Full_Version();
+\dx
+```
+
+### Backend Environment Variables
+
+Configure the database settings in `backend/.env`:
+
+```env
+DATABASE_URL=postgresql://echomap_user:your_local_database_password@localhost:5432/echomap
+```
+
+Use the variable names expected by the backend configuration. Never commit actual credentials or `.env` files to Git.
+
+### Verify Database Connectivity
+
+Test the application user's connection:
+
+```bash
+psql -h localhost -U echomap_user -d echomap
+```
+
+Run:
+
+```sql
+SELECT current_database(), current_user;
+```
+
+Expected result:
+
+- Database: `echomap`
+- User: `echomap_user`
+
+### Security Notes
+
+- Use `echomap_user` for application database connections.
+- Do not use the PostgreSQL `postgres` superuser in the application.
+- Keep credentials in environment variables.
+- Never commit local `.env` files or database passwords.
+- PostGIS extensions must be enabled separately in every database that requires spatial functionality.
+
 ## Development Commands
 
 All commands below should be executed from the repository root unless specified otherwise.
