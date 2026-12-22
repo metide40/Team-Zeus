@@ -4,7 +4,7 @@
 **Document:** Backend Implementation Playbook
 **Version:** 1.0
 **Status:** Proposed — requires team approval
-**Owner:** Backend — Chara (Lucky)
+**Owner:** Backend — Chera (Lucky)
 **Implementation assistant:** Claude
 **API Base Path:** `/api/v1`
 
@@ -46,19 +46,19 @@ decision instead of independently changing an approved requirement.
 
 ### 2.1 Existing backend technologies
 
-| Area | Technology |
-|---|---|
-| Runtime | Node.js |
-| Language | TypeScript |
-| Backend framework | Express 5 |
-| Module system | CommonJS |
-| Database | PostgreSQL 18 |
-| Geospatial extension | PostGIS 3.7 |
-| Database driver | node-postgres (`pg`) |
-| API documentation | Swagger / OpenAPI |
-| Development runner | tsx |
-| Compiler | TypeScript |
-| API base path | `/api/v1` |
+| Area                 | Technology           |
+| -------------------- | -------------------- |
+| Runtime              | Node.js              |
+| Language             | TypeScript           |
+| Backend framework    | Express 5            |
+| Module system        | CommonJS             |
+| Database             | PostgreSQL 18        |
+| Geospatial extension | PostGIS 3.7          |
+| Database driver      | node-postgres (`pg`) |
+| API documentation    | Swagger / OpenAPI    |
+| Development runner   | tsx                  |
+| Compiler             | TypeScript           |
+| API base path        | `/api/v1`            |
 
 ### 2.2 Existing project structure
 
@@ -97,16 +97,16 @@ module's database implementation directly.
 
 ### 3.2 Separation of responsibilities
 
-| Layer | Responsibility |
-|---|---|
-| Routes | Define endpoints and middleware composition |
-| Controllers | Handle HTTP requests and responses |
-| Services | Implement business rules and workflows |
-| Repositories | Perform database operations |
-| Validators | Validate request parameters and payloads |
-| Middleware | Authentication, authorization, validation, and errors |
-| Types | Define shared and module-specific TypeScript types |
-| Config | Manage application and infrastructure configuration |
+| Layer        | Responsibility                                        |
+| ------------ | ----------------------------------------------------- |
+| Routes       | Define endpoints and middleware composition           |
+| Controllers  | Handle HTTP requests and responses                    |
+| Services     | Implement business rules and workflows                |
+| Repositories | Perform database operations                           |
+| Validators   | Validate request parameters and payloads              |
+| Middleware   | Authentication, authorization, validation, and errors |
+| Types        | Define shared and module-specific TypeScript types    |
+| Config       | Manage application and infrastructure configuration   |
 
 Controllers must not contain complex business logic or raw database queries.
 
@@ -176,54 +176,47 @@ backend/
 
 This is the target architecture, not permission to create every file
 immediately. Each phase should introduce only the structure it needs.
+
 ## 4. Functional Module Ownership
 
 The backend contains eight main functional modules.
 
 Module
 
-
 Main responsibility
 
 Auth
-
 
 Registration, login, sessions, token management
 
 Users
 
-
 Profiles, roles, permissions, account management
 
 Reports
-
 
 Pins, locations, categories, media, confirmations, feedback, heritage and community updates
 
 Moderation
 
-
 Flags, verification, review, approval, rejection, visibility
 
 Notifications
-
 
 Notification generation, delivery and read state
 
 Dashboard
 
-
 Administrative statistics and analytics
 
 Audit
-
 
 Administrative and important system activity records
 
 System
 
-
 Health checks, configuration and operational endpoints
+
 ### 4.1 Important ownership rules
 
     Reports owns the /pins API resource.
@@ -244,7 +237,9 @@ Health checks, configuration and operational endpoints
 
 Do not remove existing functional requirements merely to simplify the
 module structure.
+
 ## 5. API Contract Rules
+
 ### 5.1 Contract authority
 
 ducs/API_CONTRACT.md is the primary API reference.
@@ -255,6 +250,7 @@ Do not invent endpoint names, HTTP methods, request fields, response fields,
 or business rules.
 
 If an endpoint is missing or ambiguous, document the issue for approval.
+
 ### 5.2 API conventions
 
     All application API endpoints use /api/v1.
@@ -335,7 +331,9 @@ Notifications
 These are contract references, not a claim that the endpoints already exist.
 Use the exact methods, parameters, and response definitions in
 API_CONTRACT.md.
+
 ## 6. Database Architecture
+
 ### 6.1 Database principles
 
     PostgreSQL is the authoritative relational database.
@@ -381,6 +379,7 @@ The implementation must consider:
 
 Do not invent Jimma administrative boundary datasets or pilot-kebele
 boundaries.
+
 ### 6.3 Migration requirements
 
 Each schema change must be represented by a migration.
@@ -399,6 +398,7 @@ Migrations should:
 
 Do not execute destructive schema changes against an existing database
 without explicit approval.
+
 ### 6.4 Unresolved database decisions
 
 Before implementation, identify and document decisions concerning:
@@ -420,7 +420,9 @@ Before implementation, identify and document decisions concerning:
     Moderation history.
 
 Do not silently convert proposed values into approved business rules.
+
 ## 7. Authentication and Authorization
+
 ### 7.1 Initial roles
 
 The initial roles identified by the module inventory are:
@@ -432,6 +434,7 @@ The initial roles identified by the module inventory are:
     ADMIN
 
 Do not add additional roles without approval.
+
 ### 7.2 Authorization principles
 
     Enforce authorization in the backend.
@@ -474,6 +477,7 @@ Do not add additional roles without approval.
 
 The token strategy, expiration policy, refresh-token storage, and
 revocation strategy must be documented before implementation.
+
 ## 8. Business Rules That Must Be Preserved
 
 The following distinctions are important:
@@ -505,11 +509,13 @@ The following distinctions are important:
 Existing values such as pin types, statuses, and visibility states must be
 checked against the module inventory and API contract before database
 constraints are implemented.
+
 ## 9. Phase-Based Implementation Roadmap
 
 Every phase must be implemented, tested, reported, and reviewed separately.
 
 A phase must not automatically authorize work on the next phase.
+
 ### Phase 0 — Architecture and implementation preparation
 
 Objective: Establish the approved implementation blueprint.
@@ -562,6 +568,7 @@ No business feature implementation performed.
 
 Proposed commit:
 docs(backend): define backend implementation architecture
+
 ### Phase 1 — Backend foundation
 
 Objective: Establish the modular backend foundation.
@@ -614,6 +621,7 @@ No future business features implemented.
 
 Proposed commit:
 feat(backend): establish modular backend foundation
+
 ### Phase 2 — Database and data model
 
 Objective: Implement the approved relational and geospatial data model.
@@ -662,6 +670,7 @@ Existing data is not destroyed.
 
 Proposed commit:
 feat(database): implement PostgreSQL and PostGIS data model
+
 ### Phase 3 — Shared backend infrastructure
 
 Objective: Implement reusable application infrastructure.
@@ -706,6 +715,7 @@ Middleware tests pass.
 
 Proposed commit:
 feat(backend): add shared middleware and infrastructure
+
 ### Phase 4 — Authentication and users
 
 Objective: Implement secure authentication and user management.
@@ -752,6 +762,7 @@ Unauthorized users cannot access administrative operations.
 
 Proposed commit:
 feat(auth): implement authentication and user management
+
 ### Phase 5 — Reports and pin management
 
 Objective: Implement core community reporting functionality.
@@ -800,6 +811,7 @@ Status history is preserved.
 
 Proposed commit:
 feat(reports): implement pin and community reporting APIs
+
 ### Phase 6 — Media management
 
 Objective: Implement secure report media handling.
@@ -841,6 +853,7 @@ No provider secrets are committed.
 
 Proposed commit:
 feat(media): implement secure report media management
+
 ### Phase 7 — Heritage and community updates
 
 Objective: Implement heritage and community content functionality.
@@ -879,6 +892,7 @@ Community updates follow visibility rules.
 
 Proposed commit:
 feat(community): implement heritage and community updates
+
 ### Phase 8 — Moderation and audit
 
 Objective: Implement administrative review and accountability.
@@ -922,6 +936,7 @@ Community confirmation does not replace official verification.
 
 Proposed commit:
 feat(moderation): implement moderation and audit workflows
+
 ### Phase 9 — Dashboard and notifications
 
 Objective: Implement dashboard-facing data and notifications.
@@ -960,6 +975,7 @@ Notification failures are handled.
 
 Proposed commit:
 feat(dashboard): implement dashboard and notification APIs
+
 ### Phase 10 — Integration and release readiness
 
 Objective: Verify the complete backend before integration and release.
@@ -1015,10 +1031,13 @@ Known limitations are documented.
 
 Proposed commit:
 test(backend): complete integration and release readiness
+
 ## 10. Testing Strategy
+
 ### 10.1 Unit tests
 
 Test isolated business logic, validators, services, and utilities.
+
 ### 10.2 Integration tests
 
 Test interactions between:
@@ -1065,7 +1084,9 @@ If a script does not exist, report that fact and request approval to
 introduce the appropriate tooling.
 
 Never report a test as passing unless it was actually executed successfully.
+
 ## 11. Git Workflow
+
 ### 11.1 Branch conventions
 
 Use descriptive feature branches.
@@ -1082,6 +1103,7 @@ Examples:
 
 Do not switch, delete, reset, or overwrite the user's current branch
 without explicit approval.
+
 ### 11.2 Commit conventions
 
 Follow Conventional Commits:
@@ -1089,6 +1111,7 @@ Follow Conventional Commits:
 type(scope): description
 
 Use the phase-specific commit messages in this playbook.
+
 ### 11.3 Commit restrictions
 
 Claude must not:
@@ -1110,9 +1133,11 @@ Claude must not:
 Claude may recommend a commit message and provide a summary of changes.
 
 The user decides when to stage and commit.
+
 ## 12. Mandatory Claude Instructions
 
 Claude must follow these instructions for every implementation task.
+
 ### 12.1 Repository safety
 
     Inspect the current branch and Git status before editing.
@@ -1199,6 +1224,7 @@ Update relevant documentation whenever implementation changes:
 
 Do not claim that a feature is implemented merely because it appears
 in documentation.
+
 ## 13. Mandatory Phase Completion Report
 
 At the end of every phase, Claude must provide this report.
@@ -1214,8 +1240,7 @@ Phase identification
 
 1. Implementation summary
 
-List the functionality implemented during this phase.
-2. Files changed
+List the functionality implemented during this phase. 2. Files changed
 
 Separate files into:
 
@@ -1225,8 +1250,7 @@ Separate files into:
 
     Deleted files.
 
-Explain every deletion.
-3. Tests and verification
+Explain every deletion. 3. Tests and verification
 
 Report actual results for:
 
@@ -1242,8 +1266,7 @@ Report actual results for:
 
     Database checks where applicable.
 
-Include commands and relevant output.
-4. Acceptance criteria
+Include commands and relevant output. 4. Acceptance criteria
 
 Mark each criterion:
 
@@ -1255,15 +1278,12 @@ Mark each criterion:
 
     NOT APPLICABLE
 
-Provide evidence for each result.
-5. Security review
+Provide evidence for each result. 5. Security review
 
 Explain relevant authentication, authorization, validation, and data
-protection behavior.
-6. Known issues and open decisions
+protection behavior. 6. Known issues and open decisions
 
-List unresolved defects, assumptions, and decisions requiring approval.
-7. Git summary
+List unresolved defects, assumptions, and decisions requiring approval. 7. Git summary
 
     Branch.
 
@@ -1284,6 +1304,7 @@ Choose exactly one:
     INCOMPLETE
 
 A phase is not approved merely because Claude reports READY FOR REVIEW.
+
 ## 14. Phase Approval Gates
 
 The implementation workflow is:
@@ -1307,6 +1328,7 @@ The implementation workflow is:
     The next phase may begin.
 
 No phase may silently absorb unfinished work from another phase.
+
 ## 15. Master Prompt for Claude
 
 Use the following instructions when beginning a Claude implementation session.
@@ -1369,6 +1391,7 @@ contract, API compatibility, or security, stop and request approval.
 
 Your objective is not to maximize the amount of code written. Your
 objective is to deliver the approved phase correctly and safely.
+
 ## 16. Project Completion Definition
 
 The backend will be considered ready for release review when:

@@ -31,7 +31,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'User profiles, roles, and account management',
       },
       {
-        name: 'Reports',
+        name: 'Pins',
         description: 'Community pins, locations, and related information',
       },
       {

@@ -1,16 +1,16 @@
 # EchoMap Jimma — System Architecture & Technical Design
 
-| Field | Value |
-|---|---|
-| Version | 1.0 |
-| Status | Proposed; requires mentor/team approval |
-| Owner | Chara Tolosa (Lucky) |
+| Field        | Value                                                      |
+| ------------ | ---------------------------------------------------------- |
+| Version      | 1.0                                                        |
+| Status       | Proposed; requires mentor/team approval                    |
+| Owner        | Chera Tolosa (Lucky)                                       |
 | Applications | Backend, Frontend, Dashboard — three separate repositories |
 
 ## 1. Architecture principles
 
 1. One centralized Backend owns business logic, data, authentication, authorization and integrations.
-2. Frontend and Dashboard are independent clients of the same Backend.
+2. Frontend and Dashboard are separate application workspaces within the EchoMap Jimma monorepo and independent clients of the same Backend API.
 3. The browser applications never connect directly to PostgreSQL or object storage credentials.
 4. The Backend owns the OpenAPI specification and publishes versioned API contracts.
 5. Enforce authorization in the Backend; hiding a button is not authorization.
@@ -25,18 +25,18 @@
                  └────────────┬─────────────┘
                               │ HTTPS
                  ┌────────────▼─────────────┐
-                 │ Frontend Repository     │
+                 │          Frontend       │
                  │ Resident / Visitor UI   │
                  └────────────┬─────────────┘
                               │
                               │ HTTPS REST / JSON
                               ▼
 ┌────────────────────┐   ┌──────────────────────────────┐
-│ Admin / Moderators │   │ Backend Repository           │
+│ Admin / Moderators │   │           Backend            │
 └─────────┬──────────┘   │ Auth, RBAC, API, Validation,  │
           │ HTTPS        │ Business Logic, Audit, Media  │
 ┌─────────▼──────────┐   └──────┬───────────┬───────────┘
-│ Dashboard Repo     │──────────┘           │
+│     Dashboard      │──────────┘           │
 │ Admin Operations   │                      │
 └────────────────────┘             ┌────────▼────────┐
                                    │ PostgreSQL +    │
@@ -51,11 +51,12 @@
 
 Both client applications call the same API base URL, e.g. `https://api.example.org/api/v1`. There is exactly one authoritative database and one set of domain services.
 
-## 3. Repository boundaries
+## 3. Application and workspace boundaries
 
 ### 3.1 Backend repository
 
 Responsible for:
+
 - REST API and OpenAPI contract.
 - PostgreSQL/PostGIS schema, migrations and seed tooling.
 - Authentication, session/token lifecycle and RBAC.
@@ -68,39 +69,74 @@ Responsible for:
 Suggested layout:
 
 ```text
-echomap-jimma-backend/
-├── src/
-│   ├── config/
-│   ├── modules/
-│   │   ├── auth/
-│   │   ├── users/
-│   │   ├── pins/
-│   │   ├── media/
-│   │   ├── verification/
-│   │   ├── status/
-│   │   ├── moderation/
-│   │   ├── heritage/
-│   │   ├── notifications/
-│   │   └── audit/
-│   ├── middleware/
-│   ├── shared/
-│   ├── database/
-│   │   ├── migrations/
-│   │   └── seeds/
-│   ├── app.ts
-│   └── server.ts
-├── openapi/
-│   └── openapi.yaml
+backend/
+src/
+├── config/
+│   ├── database.ts
+│   ├── env.ts
+│   └── swagger.ts
+│
+├── middleware/
+│   ├── auth.middleware.ts
+│   ├── rbac.middleware.ts
+│   ├── validation.middleware.ts
+│   └── error.middleware.ts
+│
+├── modules/
+│   ├── auth/
+│   │   ├── auth.routes.ts
+│   │   ├── auth.controller.ts
+│   │   ├── auth.service.ts
+│   │   ├── auth.repository.ts
+│   │   ├── auth.validation.ts
+│   │   └── auth.types.ts
+│   │
+│   ├── users/
+│   ├── reports/
+│   │   └── features/
+│   │       ├── categories/
+│   │       ├── locations/
+│   │       ├── media/
+│   │       ├── confirmations/
+│   │       ├── feedback/
+│   │       ├── status-history/
+│   │       ├── heritage/
+│   │       └── community-updates/
+│   │
+│   ├── moderation/
+│   ├── notifications/
+│   ├── dashboard/
+│   ├── audit/
+│   └── system/
+│
+├── routes/
+│   └── index.ts
+│
+├── services/
+│   └── storage/
+│
+├── utils/
+├── types/
+├── app.ts
+└── server.ts
+
+backend/
+├── migrations/
 ├── tests/
-├── scripts/
-├── .env.example
-├── README.md
-└── package.json
+│   ├── unit/
+│   ├── integration/
+│   └── api/
+├── package.json
+└── tsconfig.json
 ```
+
+This is the target architecture, not permission to create every file
+immediately. Each phase should introduce only the structure it needs.
 
 ### 3.2 Frontend repository
 
 Responsible for:
+
 - Public landing/explore experience.
 - Interactive map and list/feed.
 - Category/status filters and search.
@@ -114,7 +150,7 @@ Responsible for:
 Suggested layout:
 
 ```text
-echomap-jimma-frontend/
+frontend/
 ├── src/
 │   ├── app/
 │   ├── pages/
@@ -142,6 +178,7 @@ echomap-jimma-frontend/
 ### 3.3 Dashboard repository
 
 Responsible for:
+
 - Admin/moderator login and protected navigation.
 - Moderation queue and flag review.
 - Pin search, inspection and content actions.
@@ -153,7 +190,7 @@ Responsible for:
 Suggested layout:
 
 ```text
-echomap-jimma-dashboard/
+dashboard/
 ├── src/
 │   ├── app/
 │   ├── pages/
@@ -175,50 +212,53 @@ echomap-jimma-dashboard/
 └── package.json
 ```
 
-Each repository has its own dependency lockfile, CI, environment variables, deployment and README. The Frontend and Dashboard may share generated API client types from the Backend's OpenAPI contract; do not create a second backend or a shared runtime database layer.
+The Backend, Frontend and Dashboard are maintained as separate application workspaces within the EchoMap Jimma monorepo. Each workspace maintains its own `package.json`, application source code, and environment configuration. Dependency installation, lockfile management and shared CI workflows are managed at the monorepo root where appropriate.
+
+Each application may have its own build, test and deployment pipeline. The Frontend and Dashboard consume the Backend's versioned REST API and may use generated API client types from its OpenAPI contract. Neither application connects directly to PostgreSQL or implements a separate backend or shared runtime database layer.
 
 ## 4. Proposed technology baseline
 
 These are proposed defaults based on the existing project design; confirm versions and hosting before implementation.
 
-| Layer | Proposed technology |
-|---|---|
-| Frontend | React + TypeScript + Vite |
-| Dashboard | React + TypeScript + Vite |
-| Styling | Tailwind CSS or an agreed component system |
-| Maps | Leaflet + OpenStreetMap-compatible tile provider |
-| Backend | Node.js + TypeScript REST API |
-| API contract | OpenAPI 3.x |
-| Database | PostgreSQL + PostGIS |
-| Validation | Zod or equivalent schema validation |
-| Media | Cloudinary or S3-compatible object storage |
-| Geocoding | Nominatim, subject to usage policy and rate limits |
-| Testing | Vitest/Jest, API integration tests, Playwright or equivalent E2E |
-| CI | GitHub Actions |
-| Hosting | Team-selected hosting with HTTPS, secrets and managed database backups |
+| Layer        | Proposed technology                                                    |
+| ------------ | ---------------------------------------------------------------------- |
+| Frontend     | React + TypeScript + Vite                                              |
+| Dashboard    | React + TypeScript + Vite                                              |
+| Styling      | Tailwind CSS or an agreed component system                             |
+| Maps         | Leaflet + OpenStreetMap-compatible tile provider                       |
+| Backend      | Node.js + TypeScript REST API                                          |
+| API contract | OpenAPI 3.x                                                            |
+| Database     | PostgreSQL + PostGIS                                                   |
+| Validation   | Zod or equivalent schema validation                                    |
+| Media        | Cloudinary or S3-compatible object storage                             |
+| Geocoding    | Nominatim, subject to usage policy and rate limits                     |
+| Testing      | Vitest/Jest, API integration tests, Playwright or equivalent E2E       |
+| CI           | GitHub Actions                                                         |
+| Hosting      | Team-selected hosting with HTTPS, secrets and managed database backups |
 
 Avoid committing to a map tile/geocoding provider until usage terms, quotas, attribution and production suitability are reviewed.
 
-## 5. Backend module responsibilities
+## 5. Functional module ownership
 
-| Module | Responsibility |
-|---|---|
-| Auth | Registration, login, logout/session refresh, password hashing and recovery |
-| Users | Profiles, account state and role assignment |
-| Pins | Create, read, update, archive and geospatial discovery |
-| Media | Validate, transform, EXIF-strip and store images |
-| Verification | Community confirmations and progress feedback |
-| Status | Administrative progress transitions and history |
-| Moderation | Flags, review decisions, duplicate linking and content actions |
-| Heritage | Curated places and community suggestions |
-| Notifications | In-app event creation and read state |
-| Audit | Append-only record of privileged and sensitive actions |
+The backend contains eight main functional modules.
+
+| Module        | Main responsibility                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| Auth          | Registration, login, sessions, token management                                             |
+| Users         | Profiles, roles, permissions, account management                                            |
+| Reports       | Pins, locations, categories, media, confirmations, feedback, heritage and community updates |
+| Moderation    | Flags, verification, review, approval, rejection, visibility                                |
+| Notifications | Notification generation, delivery and read state                                            |
+| Dashboard     | Administrative statistics and analytics                                                     |
+| Audit         | Administrative and important system activity records                                        |
+| System        | Health checks, configuration and operational endpoints                                      |
 
 ## 6. Data model
 
 The following is a conceptual starting point. Chara owns the final schema and migrations.
 
 ### User
+
 - `id` UUID primary key
 - `email` unique, private
 - `password_hash`
@@ -229,6 +269,7 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - `created_at`, `updated_at`
 
 ### Pin
+
 - `id` UUID
 - `author_id` FK User
 - `type`: `PROBLEM`, `COMMUNITY_UPDATE`, `CULTURAL_PLACE`
@@ -243,6 +284,7 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - `created_at`, `updated_at`
 
 ### PinPhoto
+
 - `id`, `pin_id`
 - `storage_key`, `public_url` or delivery reference
 - `thumbnail_key`
@@ -251,17 +293,20 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - `created_at`
 
 ### Confirmation
+
 - `id`, `pin_id`, `user_id`
 - `created_at`
 - Unique constraint `(pin_id, user_id)`
 
 ### ProgressFeedback
+
 - `id`, `pin_id`, `user_id`
 - `feedback`: `STILL_ACTIVE`, `APPEARS_RESOLVED`
 - `created_at`, `updated_at`
 - Unique current feedback constraint `(pin_id, user_id)`; retain change history if required.
 
 ### StatusHistory
+
 - `id`, `pin_id`, `actor_id`
 - `old_status`, `new_status`
 - `reason`
@@ -269,6 +314,7 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - `created_at`
 
 ### Flag
+
 - `id`, `pin_id`, `reporter_id`
 - `reason`, `details`
 - `status`: `OPEN`, `UNDER_REVIEW`, `DISMISSED`, `ACTIONED`
@@ -276,6 +322,7 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - `created_at`
 
 ### HeritageContribution
+
 - `id`, `pin_id` or proposed place data
 - `submitted_by`
 - `content`, `source_attribution`
@@ -283,10 +330,12 @@ The following is a conceptual starting point. Chara owns the final schema and mi
 - review metadata
 
 ### Notification
+
 - `id`, `user_id`, `type`, `payload`
 - `read_at`, `created_at`
 
 ### AuditLog
+
 - `id`, `actor_id`, `action`, `entity_type`, `entity_id`
 - `before_data`, `after_data` (carefully redacted)
 - `reason`, `created_at`, request metadata
@@ -328,17 +377,17 @@ Never trust client-side compression or metadata stripping as the only security c
 
 ### Initial permission matrix
 
-| Action | Public | Resident | Moderator | Admin |
-|---|---:|---:|---:|---:|
-| Browse public pins | Yes | Yes | Yes | Yes |
-| Create pin | No | Yes | Yes | Yes |
-| Confirm / progress feedback | No | Yes | Yes | Yes |
-| Flag content | No | Yes | Yes | Yes |
-| Review flags | No | No | Yes | Yes |
-| Hide/remove content | No | No | Yes | Yes |
-| Set administrative status | No | No | Yes | Yes |
-| Manage user roles | No | No | No | Yes |
-| View audit history | No | No | Limited | Yes |
+| Action                      | Public | Resident | Moderator | Admin |
+| --------------------------- | -----: | -------: | --------: | ----: |
+| Browse public pins          |    Yes |      Yes |       Yes |   Yes |
+| Create pin                  |     No |      Yes |       Yes |   Yes |
+| Confirm / progress feedback |     No |      Yes |       Yes |   Yes |
+| Flag content                |     No |      Yes |       Yes |   Yes |
+| Review flags                |     No |       No |       Yes |   Yes |
+| Hide/remove content         |     No |       No |       Yes |   Yes |
+| Set administrative status   |     No |       No |       Yes |   Yes |
+| Manage user roles           |     No |       No |        No |   Yes |
+| View audit history          |     No |       No |   Limited |   Yes |
 
 ## 10. API conventions
 
@@ -374,7 +423,7 @@ Frontend and Dashboard must not independently invent endpoint shapes. The API co
 
 ```env
 NODE_ENV=development
-PORT=4000
+PORT=5000
 DATABASE_URL=postgresql://user:password@localhost:5432/echomap_jimma
 APP_ORIGIN=http://localhost:5173
 FRONTEND_ORIGIN=http://localhost:5173
@@ -395,7 +444,7 @@ LOG_LEVEL=debug
 ### Frontend `.env.example`
 
 ```env
-VITE_API_BASE_URL=http://localhost:4000/api/v1
+VITE_API_BASE_URL=http://localhost:5000/api/v1
 VITE_MAP_TILE_URL=
 VITE_MAP_ATTRIBUTION=
 ```
@@ -403,7 +452,7 @@ VITE_MAP_ATTRIBUTION=
 ### Dashboard `.env.example`
 
 ```env
-VITE_API_BASE_URL=http://localhost:4000/api/v1
+VITE_API_BASE_URL=http://localhost:5000/api/v1
 ```
 
 Use placeholders only. Never commit `.env` files, real keys or credentials. Validate required variables at startup.
@@ -432,6 +481,7 @@ Use placeholders only. Never commit `.env` files, real keys or credentials. Vali
 ## 15. Architecture decisions to record
 
 Create ADRs for:
+
 1. Authentication/session strategy.
 2. Exact Jimma boundary data source and geospatial representation.
 3. Media provider and upload strategy.
