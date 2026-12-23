@@ -1,75 +1,95 @@
-# React + TypeScript + Vite
+# EchoMap Jimma — Client Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Public-facing web client for **EchoMap Jimma**, a community problem-reporting and cultural heritage discovery platform for Jimma City.
 
-Currently, two official plugins are available:
+Built with **React**, **TypeScript**, and **Vite** inside the `Team-Zeus` monorepo (`frontend/`).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Project Structure (Phase 1)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```text
+frontend/
+├── .env.example                 # Environment variable template
+├── index.html
+├── package.json
+├── vite.config.ts
+└── src/
+    ├── app/                     # App-level configuration and routing (Phase 2)
+    ├── assets/                  # Static assets
+    ├── components/              # Shared UI components
+    ├── features/
+    │   ├── heritage/
+    │   │   └── heritageService.ts
+    │   └── pins/
+    │       └── pinService.ts    # Category, status, and search filtering
+    ├── hooks/                   # Custom React hooks
+    ├── i18n/                    # Localization setup
+    ├── pages/                   # Route pages (Phase 2)
+    ├── services/
+    │   ├── apiClient.ts         # HTTP client wrapper
+    │   ├── apiTypes.ts          # Shared { data, meta } API response types
+    │   └── mockData.ts          # Local mock pins & heritage sites
+    ├── styles/                  # Shared styles
+    ├── App.tsx                  # Phase 1 shell wired to mock services
+    ├── App.css
+    ├── index.css
+    └── main.tsx
+    ```
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Getting Started
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1. **Install dependencies:**
+   ```bash
+   cd frontend
+   npm install
+   ```
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+3. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open the local URL shown in your terminal (usually `http://localhost:5173`).
 
-```
+---
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Available Scripts
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start the Vite development server |
+| `npm run typecheck` | Run TypeScript type checking |
+| `npm run lint` | Run ESLint checks |
+| `npm run build` | Build the production bundle |
+| `npm run preview` | Preview the production build locally |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+---
 
-```
+## API Contract (`{ data, meta }`)
+
+Services in `src/services/` and `src/features/*` are structured to match the backend's `{ data, meta }` response format:
+
+* **`pinService.ts`:** Fetches community pins with support for `category`, `status`, and `search` filters.
+* **`heritageService.ts`:** Fetches cultural heritage sites for the discovery section.
+* **Data source:** Phase 1 runs against `mockData.ts` (`Data source: mock` in the UI subtitle) until backend endpoints are connected.
+
+---
+
+## Roadmap
+
+* **Phase 1 (Complete):** Project structure, `.env.example`, `{ data, meta }` API layer, `pinService`, `heritageService`, and filtered `App.tsx` shell.
+* **Phase 2 (Next):** Routing, interactive map integration, pin submission flow, and live backend API connection.
+
+---
+
+## Contributor
+
+* **Adil Abde** (`adilabdee123-droid`) — Client Frontend, Team-Zeus
