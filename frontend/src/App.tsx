@@ -1,121 +1,139 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import { fetchHeritageSites } from './features/heritage/heritageService'
+import { fetchPins } from './features/pins/pinService'
+import type { HeritageSite, PinCategory, PinItem, PinStatus } from './services/apiTypes'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+export function App() {
+  const [pins, setPins] = useState<PinItem[]>([])
+  const [heritageSites, setHeritageSites] = useState<HeritageSite[]>([])
+  const [category, setCategory] = useState<PinCategory | 'all'>('all')
+  const [status, setStatus] = useState<PinStatus | 'all'>('all')
+  const [query, setQuery] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [metaSource, setMetaSource] = useState<'mock' | 'api'>('mock')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadData() {
+      setLoading(true)
+      setError(null)
+      try {
+        const [pinsRes, heritageRes] = await Promise.all([
+          fetchPins({ category, status, query }),
+          fetchHeritageSites(),
+        ])
+        if (!cancelled) {
+          setPins(pinsRes.data)
+          setHeritageSites(heritageRes.data)
+          setMetaSource(pinsRes.meta.source ?? 'mock')
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load data')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadData()
+    return () => {
+      cancelled = true
+    }
+  }, [category, status, query])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <div className="echo-shell">
+      <header className="echo-header">
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+          <h1>EchoMap Jimma</h1>
+          <p className="echo-subtitle">
+            Public Community Reports &amp; Heritage Discovery (Data source: {metaSource})
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
+      <main className="echo-main">
+        <section className="echo-filters" aria-label="Filter community pins">
+          <input
+            type="search"
+            placeholder="Search pins or neighborhoods..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value as PinCategory | 'all')}
+          >
+            <option value="all">All categories</option>
+            <option value="road">Road</option>
+            <option value="water">Water</option>
+            <option value="electricity">Electricity</option>
+            <option value="waste">Waste</option>
+            <option value="heritage">Heritage</option>
+            <option value="safety">Safety</option>
+          </select>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as PinStatus | 'all')}
+          >
+            <option value="all">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="verified">Verified</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+          </select>
+        </section>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        {error && <p className="echo-error">Error: {error}</p>}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        <section className="echo-section">
+          <h2>Community Pins ({pins.length})</h2>
+          {loading ? (
+            <p>Loading pins...</p>
+          ) : pins.length === 0 ? (
+            <p>No pins match your current filters.</p>
+          ) : (
+            <div className="echo-grid">
+              {pins.map((pin) => (
+                <article key={pin.id} className="echo-card">
+                  <div className="echo-card-meta">
+                    <span className="echo-badge">{pin.category}</span>
+                    <span className="echo-status">{pin.status.replace('_', ' ')}</span>
+                  </div>
+                  <h3>{pin.title}</h3>
+                  <p>{pin.description}</p>
+                  <p className="echo-card-footer">
+                    {pin.neighborhood} • {pin.confirmations} confirmations
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="echo-section">
+          <h2>Heritage Discovery ({heritageSites.length})</h2>
+          <div className="echo-grid">
+            {heritageSites.map((site) => (
+              <article key={site.id} className="echo-card">
+                <div className="echo-card-meta">
+                  <span className="echo-badge">{site.era}</span>
+                  <span className="echo-status">{site.locationLabel}</span>
+                </div>
+                <h3>{site.name}</h3>
+                <p>{site.summary}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
   )
 }
 
