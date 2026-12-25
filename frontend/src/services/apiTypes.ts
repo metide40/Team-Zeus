@@ -1,14 +1,17 @@
 export interface ApiMeta {
-  total: number;
-  page: number;
-  limit: number;
+  total?: number;
+  page?: number;
+  limit?: number;
+  cursor?: string;
   source?: 'mock' | 'api';
 }
 
 export interface ApiResponse<T> {
   data: T;
-  meta: ApiMeta;
+  meta?: ApiMeta;
 }
+
+export type PinType = 'PROBLEM' | 'HERITAGE' | 'UPDATE';
 
 export type PinCategory =
   | 'road'
@@ -18,18 +21,24 @@ export type PinCategory =
   | 'heritage'
   | 'safety';
 
-export type PinStatus =
-  | 'pending'
-  | 'verified'
-  | 'in_progress'
-  | 'resolved';
+export type AdministrativeStatus =
+  | 'OPEN'
+  | 'IN_PROGRESS'
+  | 'RESOLVED';
+
+export type CommunityVerificationState =
+  | 'UNVERIFIED'
+  | 'VERIFIED'
+  | 'DISPUTED';
 
 export interface PinItem {
   id: string;
+  type?: PinType;
   title: string;
   description: string;
   category: PinCategory;
-  status: PinStatus;
+  administrativeStatus: AdministrativeStatus;
+  communityVerificationState: CommunityVerificationState;
   latitude: number;
   longitude: number;
   neighborhood: string;

@@ -1,14 +1,48 @@
 import { apiGet, USE_MOCK_API } from '../../services/apiClient';
-import type { ApiResponse, PinCategory, PinItem, PinStatus } from '../../services/apiTypes';
+import type {
+  AdministrativeStatus,
+  ApiResponse,
+  CommunityVerificationState,
+  PinCategory,
+  PinItem,
+} from '../../services/apiTypes';
 import { mockPinsResponse } from '../../services/mockData';
 
 export async function fetchPins(filters?: {
   category?: PinCategory | 'all';
-  status?: PinStatus | 'all';
+  administrativeStatus?: AdministrativeStatus | 'all';
+  communityVerificationState?: CommunityVerificationState | 'all';
   query?: string;
 }): Promise<ApiResponse<PinItem[]>> {
   if (!USE_MOCK_API) {
-    return apiGet<PinItem[]>('/pins');
+    const params = new URLSearchParams();
+
+    if (filters?.category && filters.category !== 'all') {
+      params.set('category', filters.category);
+    }
+    if (
+      filters?.administrativeStatus &&
+      filters.administrativeStatus !== 'all'
+    ) {
+      params.set('administrativeStatus', filters.administrativeStatus);
+    }
+    if (
+      filters?.communityVerificationState &&
+      filters.communityVerificationState !== 'all'
+    ) {
+      params.set(
+        'communityVerificationState',
+        filters.communityVerificationState
+      );
+    }
+    if (filters?.query?.trim()) {
+      params.set('q', filters.query.trim());
+    }
+
+    const queryString = params.toString();
+    const path = queryString ? `/pins?${queryString}` : '/pins';
+
+    return apiGet<PinItem[]>(path);
   }
 
   let items = [...mockPinsResponse.data];
@@ -16,8 +50,22 @@ export async function fetchPins(filters?: {
   if (filters?.category && filters.category !== 'all') {
     items = items.filter((p) => p.category === filters.category);
   }
-  if (filters?.status && filters.status !== 'all') {
-    items = items.filter((p) => p.status === filters.status);
+  if (
+    filters?.administrativeStatus &&
+    filters.administrativeStatus !== 'all'
+  ) {
+    items = items.filter(
+      (p) => p.administrativeStatus === filters.administrativeStatus
+    );
+  }
+  if (
+    filters?.communityVerificationState &&
+    filters.communityVerificationState !== 'all'
+  ) {
+    items = items.filter(
+      (p) =>
+        p.communityVerificationState === filters.communityVerificationState
+    );
   }
   if (filters?.query?.trim()) {
     const q = filters.query.trim().toLowerCase();

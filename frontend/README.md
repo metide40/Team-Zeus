@@ -22,39 +22,46 @@ frontend/
     │   ├── heritage/
     │   │   └── heritageService.ts
     │   └── pins/
-    │       └── pinService.ts    # Category, status, and search filtering
+    │       └── pinService.ts    # Category, status, verification, and q search filtering
     ├── hooks/                   # Custom React hooks
     ├── i18n/                    # Localization setup
     ├── pages/                   # Route pages (Phase 2)
     ├── services/
-    │   ├── apiClient.ts         # HTTP client wrapper
+    │   ├── apiClient.ts         # HTTP client wrapper (default port 5000)
     │   ├── apiTypes.ts          # Shared { data, meta } API response types
     │   └── mockData.ts          # Local mock pins & heritage sites
     ├── styles/                  # Shared styles
     ├── App.tsx                  # Phase 1 shell wired to mock services
-    ├── App.css
+    ├── App.css                  # WCAG AA contrast-aligned styles
     ├── index.css
     └── main.tsx
-    ```
+```
 
 ---
 
 ## Getting Started
 
-1. **Install dependencies:**
+1. **Branch from `Staging`:**
    ```bash
-   cd frontend
+   git checkout Staging
+   git pull origin Staging
+   git checkout -b your-feature-branch
+   ```
+
+2. **Install dependencies once at the repo root:**
+   ```bash
    npm install
    ```
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env`:
+3. **Configure environment variables:**
+   Copy `frontend/.env.example` to `frontend/.env`:
    ```bash
-   cp .env.example .env
+   cp frontend/.env.example frontend/.env
    ```
 
-3. **Run the development server:**
+4. **Run the development server:**
    ```bash
+   cd frontend
    npm run dev
    ```
    Open the local URL shown in your terminal (usually `http://localhost:5173`).
@@ -75,11 +82,12 @@ frontend/
 
 ## API Contract (`{ data, meta }`)
 
-Services in `src/services/` and `src/features/*` are structured to match the backend's `{ data, meta }` response format:
+Services in `src/services/` and `src/features/*` align with the backend API contract (`http://localhost:5000/api/v1`):
 
-* **`pinService.ts`:** Fetches community pins with support for `category`, `status`, and `search` filters.
-* **`heritageService.ts`:** Fetches cultural heritage sites for the discovery section.
-* **Data source:** Phase 1 runs against `mockData.ts` (`Data source: mock` in the UI subtitle) until backend endpoints are connected.
+* **`pinService.ts`:** Fetches community pins (`/pins`) with query parameters for `category`, `administrativeStatus`, `communityVerificationState`, and `q`.
+* **`heritageService.ts`:** Fetches cultural heritage sites from `/heritage/places`.
+* **Status separation:** `administrativeStatus` (`OPEN`, `IN_PROGRESS`, `RESOLVED`) and `communityVerificationState` (`UNVERIFIED`, `VERIFIED`, `DISPUTED`) are kept separate so community verification never implies official administrative status.
+* **Data source:** Phase 1 runs against `mockData.ts` (`Data source: mock`) when `VITE_USE_MOCK_API=true`.
 
 ---
 

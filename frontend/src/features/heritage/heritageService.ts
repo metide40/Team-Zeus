@@ -4,7 +4,7 @@ import { mockHeritageResponse } from '../../services/mockData';
 
 export async function fetchHeritageSites(): Promise<ApiResponse<HeritageSite[]>> {
   if (!USE_MOCK_API) {
-    return apiGet<HeritageSite[]>('/heritage');
+    return apiGet<HeritageSite[]>('/heritage/places');
   }
   return mockHeritageResponse;
 }
