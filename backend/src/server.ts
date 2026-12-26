@@ -1,17 +1,17 @@
-import 'dotenv/config';
 import app from './app';
 import { checkDatabase, closeDatabase } from './config/database';
-
-const PORT = Number(process.env.PORT) || 5000;
+import { getEnv } from './config/env';
 
 async function startServer(): Promise<void> {
   try {
+    const env = getEnv();
+
     await checkDatabase();
 
     console.log('PostgreSQL connection established successfully.');
 
-    const server = app.listen(PORT, () => {
-      console.log(`EchoMap API running on port ${PORT}`);
+    const server = app.listen(env.PORT, () => {
+      console.log(`EchoMap API running on port ${env.PORT}`);
     });
 
     const shutdown = (signal: string): void => {
