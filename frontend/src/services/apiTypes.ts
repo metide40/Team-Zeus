@@ -11,15 +11,18 @@ export interface ApiResponse<T> {
   meta?: ApiMeta;
 }
 
-export type PinType = 'PROBLEM' | 'HERITAGE' | 'UPDATE';
+export type PinType =
+  | 'PROBLEM'
+  | 'COMMUNITY_UPDATE'
+  | 'CULTURAL_PLACE';
 
 export type PinCategory =
-  | 'road'
-  | 'water'
-  | 'electricity'
-  | 'waste'
-  | 'heritage'
-  | 'safety';
+  | 'ROAD_INFRASTRUCTURE'
+  | 'WATER_SUPPLY'
+  | 'ELECTRICITY'
+  | 'WASTE_MANAGEMENT'
+  | 'CULTURAL_HERITAGE'
+  | 'PUBLIC_SAFETY';
 
 export type AdministrativeStatus =
   | 'OPEN'

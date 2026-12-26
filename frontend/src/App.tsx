@@ -10,6 +10,14 @@ import type {
   PinItem,
 } from './services/apiTypes';
 
+function formatLabel(value: string) {
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 function App() {
   const [pins, setPins] = useState<PinItem[]>([]);
   const [heritageSites, setHeritageSites] = useState<HeritageSite[]>([]);
@@ -84,12 +92,12 @@ function App() {
           }}
         >
           <option value="all">All categories</option>
-          <option value="road">Road</option>
-          <option value="water">Water</option>
-          <option value="electricity">Electricity</option>
-          <option value="waste">Waste</option>
-          <option value="heritage">Heritage</option>
-          <option value="safety">Safety</option>
+          <option value="ROAD_INFRASTRUCTURE">Road Infrastructure</option>
+          <option value="WATER_SUPPLY">Water Supply</option>
+          <option value="ELECTRICITY">Electricity</option>
+          <option value="WASTE_MANAGEMENT">Waste Management</option>
+          <option value="CULTURAL_HERITAGE">Cultural Heritage</option>
+          <option value="PUBLIC_SAFETY">Public Safety</option>
         </select>
         <select
           value={administrativeStatus}
@@ -132,9 +140,9 @@ function App() {
             {pins.map((pin) => (
               <article key={pin.id} className="echo-card">
                 <div className="echo-card-meta">
-                  <span className="echo-badge">{pin.category}</span>
+                  <span className="echo-badge">{formatLabel(pin.category)}</span>
                   <span className="echo-status">
-                    Status: {pin.administrativeStatus.replace('_', ' ')}
+                    Status: {formatLabel(pin.administrativeStatus)}
                   </span>
                 </div>
                 <h3>{pin.title}</h3>
