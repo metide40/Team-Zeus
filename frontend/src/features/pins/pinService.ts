@@ -3,13 +3,13 @@ import type {
   AdministrativeStatus,
   ApiResponse,
   CommunityVerificationState,
-  PinCategory,
+  PinCategoryCode,
   PinItem,
 } from '../../services/apiTypes';
 import { mockPinsResponse } from '../../services/mockData';
 
 export async function fetchPins(filters?: {
-  category?: PinCategory | 'all';
+  category?: PinCategoryCode | 'all';
   administrativeStatus?: AdministrativeStatus | 'all';
   communityVerificationState?: CommunityVerificationState | 'all';
   query?: string;
