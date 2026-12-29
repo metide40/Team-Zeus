@@ -435,29 +435,21 @@ The initial roles identified by the module inventory are:
 
 Do not add additional roles without approval.
 
-### 7.2 Authorization principles
+### 7.2 Approved authentication & RBAC boundaries (`Q-03`, `Q-04`, `Q-08`, `Q-14`)
 
-    Enforce authorization in the backend.
-
-    Never trust frontend-only role checks.
-
-    Authenticate protected operations.
-
-    Check resource ownership where required.
-
-    Apply least-privilege access.
-
-    Prevent ordinary residents from performing administrative operations.
-
-    Moderators must not automatically receive administrator permissions.
-
-    Record important administrative actions in Audit.
+- **Server-side sessions (`Q-03`):** Opaque, cryptographically random tokens; store only token hashes in `auth_sessions` (**future additive migration — not yet implemented**); deliver via `HttpOnly` cookies with environment-appropriate `Secure` and `SameSite`; support expiration, rotation, and revocation (logout & account anonymization); require **CSRF protection** on state-changing cookie-authenticated requests. Do **not** use Bearer JWT/refresh-token as the primary authentication model.
+- **Password hashing:** **Argon2id** (approved; cost parameters configurable).
+- **Email verification (`Q-04`):** Required before normal authenticated platform actions. Users may register and log in before verifying. Single-use, expiring verification tokens + rate-limited verify/resend endpoints. Token storage table and email delivery provider/config are future implementation work (`users.email_verified_at` exists in Migration 2).
+- **Moderator (`MODERATOR`) permissions (`Q-08`):** Review flags, hide/restore content, change administrative pin status, review heritage contributions, and link/unlink duplicate pins (`D-DUP`).
+- **Admin-only (`ADMIN`) permissions (`Q-08`):** User management, role management, system configuration, and category management. Do **not** silently expand moderator privileges.
+- **Open ambiguity:** Moderator audit-log visibility scope (`GET /admin/audit-logs`) and read-only category access remain to be specified.
+- **Authorization enforcement:** Enforce RBAC and resource ownership in the backend; never trust frontend-only checks; record sensitive administrative actions in `audit_logs`.
 
 ### 7.3 Security requirements
 
-    Secure password hashing.
+    Argon2id password hashing (configurable cost parameters).
 
-    Safe token and session management.
+    Opaque server-side cookie sessions with hashed token storage and CSRF protection.
 
     Environment-based secrets.
 
@@ -465,50 +457,67 @@ Do not add additional roles without approval.
 
     Parameterized database queries.
 
-    Appropriate CORS configuration.
+    Appropriate CORS configuration (with credentials configured carefully for cookie auth).
 
     Appropriate security headers.
 
     Safe error responses.
 
-    Rate limiting where required.
+    Rate limiting (including email verification and resend requests).
 
     No secrets in logs or Git.
 
-The token strategy, expiration policy, refresh-token storage, and
-revocation strategy must be documented before implementation.
+Configurable parameters remaining open: session lifetime, cookie name/attributes, rotation/reuse-detection policy, token-hash parameters, CSRF mechanism/header name, and Argon2id cost parameters.
 
 ## 8. Business Rules That Must Be Preserved
 
-The following distinctions are important:
+The following rules are authoritative (see `ducs/DECISIONS_AND_OPEN_QUESTIONS.md`):
 
-    Community confirmation is different from official verification.
+    Community confirmation quorum is APPROVED at 3 distinct eligible verified residents (Q-06), configurable via env (never hardcoded in SQL).
+
+    Community confirmation is different from official verification and must never automatically change administrative status to RESOLVED.
+
+    Pin creators cannot confirm their own pins; each eligible resident may confirm only once per verification round (D-EDIT-VERIFY Option B), and may confirm again in a later round after a material-edit reset.
+
+    Only confirmations belonging to the current verification round count toward its configurable quorum of 3; previous rounds and confirmations are preserved as history and never count toward a new round.
 
     Community feedback does not automatically change administrative status.
 
-    Administrative status changes require a reason and an audit record.
+    Administrative status changes require a reason, audit record, and pin_status_history entry.
 
-    A moderator does not automatically have administrator permissions.
+    Type-specific administrative statuses (D-STAT): PROBLEM allows OPEN, IN_PROGRESS, RESOLVED, ARCHIVED; COMMUNITY_UPDATE and CULTURAL_PLACE allow OPEN, ARCHIVED. Visibility (PUBLIC, HIDDEN, REMOVED) is independent.
 
-    Duplicate handling must preserve relevant history.
+    Owner editing (Q-07): owners may edit title, description, category, location, and own photos (add/remove). Pin type is immutable after publication. Owners cannot edit administrative status, visibility/moderation decisions, or other residents' confirmations/feedback.
 
-    Server-side media processing must remove EXIF metadata.
+    Material edit re-verification (D-EDIT-VERIFY Option B): minor spelling/wording edits keep the current round and confirmations; material changes to location, category, or substantially changed description close the current round, open a new round, and reset community_verification_state to UNCONFIRMED without deleting prior rounds or confirmation rows (residents who confirmed previously may confirm again once in the new round; exact rule for "substantial" description change remains open).
 
-    Geographic boundaries must be validated before boundary enforcement.
+    Duplicate workflow (D-DUP): suggest nearby possible duplicates before submission (configurable radius — no numeric radius approved); never auto-reject or auto-merge; moderators control link/unlink preserving originals, authorship, confirmations, and audit history.
 
-    A confirmation quorum of three is not approved.
+    Account deletion (Q-14): anonymization, not hard deletion. Preserve historical relationships, revoke all active sessions, block future sign-in. Exact tombstone values, retention periods, and media/session purge policy remain open.
 
-    A 25-metre duplicate detection threshold is not approved.
+    Photo handling (Q-05): optional on pin creation; upload and client-side camera capture share one backend upload pipeline; validate actual file content/MIME type and size; strip EXIF metadata (especially GPS); generate safe public variants; never expose private originals publicly; use a storage-provider abstraction. Storage provider selection (Q-11) remains open.
 
-    Media storage provider selection remains open.
+    A moderator does not automatically have administrator permissions (Q-08).
 
-    Notification channels and priorities remain open.
+    Geographic boundaries must be validated before boundary enforcement (Q-01).
 
-    External municipal integration is outside the confirmed MVP scope.
+    Notification channels and priorities remain open (Q-13).
 
-Existing values such as pin types, statuses, and visibility states must be
-checked against the module inventory and API contract before database
-constraints are implemented.
+    External municipal integration is outside the confirmed MVP scope (D-12).
+
+### 8.1 Approved Phase 2 Module Implementation Requirements & Acceptance Criteria
+
+| Module | Implementation requirements & acceptance criteria | Dependencies / open parameters |
+| --- | --- | --- |
+| **Auth** (`sessions`, `CSRF`, `Argon2id`) | Hash passwords with Argon2id; issue opaque random session tokens stored only as hashes in `auth_sessions`; set `HttpOnly` cookie with env-appropriate `Secure`/`SameSite`; enforce CSRF on state-changing requests; rotate/expire/revoke sessions (including logout & account deletion). Reject Bearer JWT as primary auth. | Requires additive `create_auth_sessions.sql` migration. Open: TTLs, cookie name/attrs, rotation/reuse policy, token-hash & Argon2id params, CSRF mechanism. |
+| **Auth / Users** (Email Verification — `Q-04`) | Allow register/login before verification; block normal authenticated actions until `email_verified_at IS NOT NULL`; allow register, login, verify, resend, logout pre-verification; use single-use expiring hashed tokens; rate-limit verify & resend. | Requires additive verification-token migration & email delivery provider/config before launch. Open: token TTL & rate-limit values. |
+| **Users** (Account Anonymization — `Q-14`) | Anonymize PII rather than hard-deleting `users`; preserve `pins`, `pin_confirmations`, `pin_status_history`, and `audit_logs`; revoke all active `auth_sessions`; block sign-in for anonymized accounts. | Open: exact anonymized field values, retention periods, photo/session metadata purge policy. |
+| **Users / Moderation** (RBAC — `Q-08`) | Enforce `MODERATOR` (flags, hide/restore, admin pin status, heritage review, duplicate link/unlink) vs `ADMIN`-only (user management, role management, system config, category management) on every endpoint; write `audit_logs`. | Open: moderator `audit_logs` visibility scope and read-only category access. |
+| **Reports** (`pins` — `Q-07`, `D-STAT`, `D-EDIT-VERIFY` Option B) | Restrict owner `PATCH /pins/:pinId` to `title`, `description`, `category`, location, and own photos; keep `type` immutable; validate changed location against active boundary (`Q-01`); make category/location edits identifiable for moderator review; enforce type-specific statuses (`D-STAT`); on material edit, transactionally close current verification round, open next round, and reset `community_verification_state` to `UNCONFIRMED` without deleting prior rounds/`pin_confirmations` rows; log edits & re-verification in `audit_logs`. | Requires additive `D-STAT` type/status `CHECK` constraint on `pins` and additive `D-EDIT-VERIFY` verification-round migration (`pin_verification_rounds`). Open: exact rule for "substantial" description change; status transition graph (`D-STAT`). |
+| **Reports** (`confirmations` — `Q-06`, `D-EDIT-VERIFY` Option B) | Confirmations apply to the pin's **current** verification round; transactionally verify eligible verified resident (`email_verified_at IS NOT NULL`), reject self-confirmation and duplicate confirmation **within the same round**, allow prior-round confirmers to confirm again in a new round, count only current-round eligible confirmations against configurable quorum (default `3`), update `community_verification_state` atomically, never set `administrative_status = 'RESOLVED'`. On removal from the current round (`DELETE /pins/:pinId/confirmations/me`), recalculate current-round eligible confirmations: set `UNCONFIRMED` if below quorum, retain `COMMUNITY_CONFIRMED` if still satisfied; never let closed-round confirmations affect current state, never change `administrative_status`, and preserve verification-round/audit history. | Requires additive `pin_verification_rounds` + `pin_confirmations.verification_round_id` migration replacing `UNIQUE (pin_id, user_id)` with `UNIQUE (verification_round_id, user_id)`. Open: whether confirmations from **closed** rounds may be deleted. |
+| **Reports** (`media` — `Q-05`) | Optional photo upload on pin creation; client-side camera capture submits to the same `POST /pins/:pinId/photos` pipeline; validate actual file content/MIME type & size; strip EXIF (GPS); generate safe public variants; keep originals private; use storage-provider abstraction. | Open: storage provider (`Q-11`), MIME allowlist, max file size, variant specs. |
+| **Reports / Moderation** (Duplicates — `D-DUP`) | `GET /pins/nearby` suggests candidate duplicates with configurable radius; never auto-reject/auto-merge; moderators link/unlink canonical pin while preserving originals, authorship, confirmations, and `audit_logs`. | Requires additive `pins.duplicate_of_pin_id` migration & finalized link/unlink API endpoint path. Open: numeric radius & time window. |
+| **Audit** (History Preservation) | Append-only `audit_logs` and `pin_status_history` recording actor, role snapshot, reason, and redacted snapshots for status/visibility/role/duplicate/material-edit/re-verification/anonymization events. | Enforceable append-only requires separate DB roles (`D-ROLES`). |
 
 ## 9. Phase-Based Implementation Roadmap
 

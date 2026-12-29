@@ -7,11 +7,13 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate": "tsx src/database/migrate-cli.ts up",
+    "migrate:status": "tsx src/database/migrate-cli.ts status"
   },
   "keywords": [],
   "type": "commonjs",
