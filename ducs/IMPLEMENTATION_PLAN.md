@@ -58,12 +58,15 @@ Exit criteria: all three repositories build independently and can be deployed in
 ## 4. Phase 2 — Contracts, data model and design
 
 ### Chara
-- [ ] P0 Define OpenAPI baseline and versioning policy.
-- [ ] P0 Define user, pin, photo, confirmation, feedback, status history, flag and audit entities.
-- [ ] P0 Implement migrations and spatial indexes.
-- [ ] P0 Implement Jimma boundary validation once source geometry is approved.
-- [ ] P0 Define error envelope, pagination and common DTOs.
-- [ ] P0 Publish API contract to both frontend owners.
+- [-] P0 Define OpenAPI baseline and versioning policy (`swagger.ts` aligned with `Q-03` cookie-session model; endpoint specs still pending).
+- [x] P0 Define user, pin, photo, confirmation, feedback, status history, flag and audit entities (`ducs/DATABASE_SCHEMA_DESIGN.md` aligned with approved Phase 2 decisions).
+- [x] P0 Create initial database foundation migrations and spatial indexes (8 migration files / 11 tables applied and verified in **local development** PostgreSQL 18 + PostGIS 3.7.0; **staging/production NOT yet applied**).
+- [ ] P0 Implement additive migrations for approved Phase 2 decisions (`auth_sessions`, email verification token storage, `pins.duplicate_of_pin_id`, `D-STAT` type/status combination `CHECK` constraint replacing/supplementing current `chk_pins_administrative_status`, and `D-EDIT-VERIFY` Option B verification rounds: `pin_verification_rounds` + `pin_confirmations.verification_round_id` + per-round uniqueness).
+  - *Live local DB finding:* `chk_pins_administrative_status` currently allows all four statuses (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`) for every pin type; a future additive migration and matching backend validation are required to enforce `D-STAT`.
+  - *Live local DB finding:* `pin_confirmations` currently enforces `UNIQUE (pin_id, user_id)`, which must evolve additively to per-round uniqueness (`UNIQUE (verification_round_id, user_id)`) for `D-EDIT-VERIFY` Option B.
+- [ ] P0 Implement Jimma boundary validation once source geometry is approved (`Q-01`).
+- [-] P0 Define error envelope, pagination and common DTOs (envelope documented in `API_CONTRACT.md`; full DTOs and health-endpoint alignment still pending).
+- [-] P0 Publish API contract to both frontend owners (contract reconciled with approved Phase 2 decisions; final endpoint review, duplicate link/unlink path, and audit-log scope still pending).
 
 ### Adil
 - [ ] P0 Define public navigation and core screen flows.
@@ -75,21 +78,25 @@ Exit criteria: all three repositories build independently and can be deployed in
 - [ ] P0 Wireframe overview, moderation queue, pin review and status action.
 - [ ] P1 Define user management, audit and analytics views.
 
-Exit criteria: API contracts and key UX flows approved before full integration work.
+Exit criteria: Approved Phase 2 decisions reflected in docs/OpenAPI, remaining additive schema migrations and contract gaps resolved (`auth_sessions`, verification tokens, `duplicate_of_pin_id`, `D-STAT` constraint, `D-EDIT-VERIFY` Option B verification-round schema, duplicate link/unlink paths, moderator audit-log scope, email delivery plan), and key UX flows reviewed before starting Phase 3 Backend Core.
 
 ## 5. Phase 3 — Backend core
 
+> **Entry gate:** Do not begin Phase 3 implementation until the aligned API contract, OpenAPI baseline, and remaining Phase 2 design prerequisites (additive migration specs for `auth_sessions`, verification tokens, `duplicate_of_pin_id`, `D-STAT` constraint, and `D-EDIT-VERIFY` Option B verification-round schema; exact duplicate link/unlink path; moderator audit-log scope) are reviewed.
+
 ### Chara — P0
-- [ ] Auth registration/login/logout/session lifecycle.
-- [ ] Password hashing and validation.
-- [ ] Backend RBAC middleware and resource-level authorization.
-- [ ] Pin create/list/detail/update endpoints.
-- [ ] Category/type validation.
-- [ ] Spatial viewport queries and Jimma boundary checks.
-- [ ] Media upload, file validation and EXIF stripping.
-- [ ] Confirmation and progress feedback endpoints.
+- [ ] Auth registration/login/logout/server-side `HttpOnly` cookie session lifecycle + CSRF (`Q-03`).
+- [ ] Argon2id password hashing and validation.
+- [ ] Email verification flow, single-use expiring tokens, rate limiting, and pre-verification access gates (`Q-04`).
+- [ ] Backend RBAC middleware (Moderator vs Admin boundaries per `Q-08`) and resource-level authorization.
+- [ ] Pin create/list/detail/owner-edit endpoints (`Q-07`) with material edit re-verification (`D-EDIT-VERIFY`).
+- [ ] Category/type validation and type-specific administrative statuses (`D-STAT`).
+- [ ] Spatial viewport queries and Jimma boundary checks (`Q-01`).
+- [ ] Optional media upload (supporting client-side camera capture via same pipeline), file validation, EXIF stripping, private originals, and safe public variants (`Q-05`, `Q-11`).
+- [ ] Confirmation quorum (`3` distinct eligible verified residents, configurable, `Q-06`), current-round removal recalculation (`UNCONFIRMED` if below quorum, retain `COMMUNITY_CONFIRMED` if still satisfied; closed rounds unaffected; `administrative_status` unchanged), and progress feedback endpoints.
 - [ ] Administrative status transitions and immutable status history.
 - [ ] Flags and moderation actions.
+- [ ] Account anonymization (not hard deletion), session revocation, and sign-in blocking (`Q-14`).
 - [ ] Audit logs for privileged actions.
 - [ ] Rate limiting and centralized error handling.
 - [ ] Unit and integration tests for critical business rules.

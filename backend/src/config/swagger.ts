@@ -11,7 +11,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
       title: 'EchoMap Jimma API',
       version: '1.0.0',
       description:
-        'REST API documentation for the EchoMap Jimma community mapping platform.',
+        'REST API documentation for the EchoMap Jimma community mapping platform. Authentication uses server-side sessions delivered via HttpOnly cookies (with Secure/SameSite configured per environment) and CSRF protection on state-changing requests. Cookie name, session lifetime, and CSRF header/mechanism are configurable implementation details (see ducs/API_CONTRACT.md and ducs/DECISIONS_AND_OPEN_QUESTIONS.md).',
     },
 
     servers: [
@@ -58,12 +58,12 @@ const swaggerOptions: swaggerJsdoc.Options = {
 
     components: {
       securitySchemes: {
-        BearerAuth: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'JWT',
+        SessionCookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'session',
           description:
-            'Enter the access token issued by EchoMap authentication.',
+            'Opaque server-side session token stored in an HttpOnly cookie (actual cookie name is configurable per environment; only token hashes are persisted in the database). Approved under Q-03; supersedes the previous Bearer JWT/refresh-token assumption. State-changing requests also require CSRF protection.',
         },
       },
 

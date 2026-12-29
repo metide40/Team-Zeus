@@ -9,9 +9,9 @@
 | Author | Chara Tolosa (Lucky) — Backend Lead |
 | Approved Design | `ducs/DATABASE_SCHEMA_DESIGN.md` (Task 3) |
 | Migration Runner | `backend/src/database/migration-runner.ts` (Task 2 — unmodified) |
-| Status | **PARTIALLY COMPLETED** — 8 unblocked migrations (11 tables) implemented and validated statically/with mocks; 2 migrations deferred (`Q-03`, `Q-13`); live PostgreSQL execution and external provisioning NOT performed |
+| Status | **LOCAL DEV APPLIED (8 migrations / 11 tables verified on local PostgreSQL 18 + PostGIS 3.7.0) — staging/production NOT yet deployed; additive Phase 2 migrations pending** |
 
-> **Safety notice:** No connection was made to PostgreSQL, no migrations were applied, no database roles or extensions were created or modified, and no Git commits or pushes were performed.
+> **Verification update:** During original Task 4 authoring, no PostgreSQL connection was made. Subsequently, the user applied and verified all 8 migrations on **local development** PostgreSQL 18 + PostGIS 3.7.0 (zero pending, modified, or missing migrations). **Staging and production databases have NOT been migrated.** No live behavioral tests have been added or invented.
 
 ---
 
@@ -187,20 +187,27 @@ All validation ran locally with **no PostgreSQL connection**. `backend/package.j
     3. **Moderation & audit:** exact 8 provisionally approved `Q-15` flag reasons in `chk_flags_reason`, flag lifecycle and active-flag uniqueness (`uq_flags_active_pin_reporter`), audit actor-role pairing, JSONB object checks, and append-only `UPDATE`/`DELETE`/`TRUNCATE` triggers.
     4. **Heritage:** bidirectional `chk_heritage_contrib_resulting_pin` invariant, `CULTURAL_PLACE` discriminator and composite FKs (including `ON DELETE SET NULL (resulting_pin_id)`), review completeness/timing checks, and `proposed_location` validation.
 
-### Tests NOT performed (pending explicit authorization)
-- **Live PostgreSQL 18 + PostGIS 3.7 execution** of all 8 migrations (SQL parser/planner verification, real GiST/partial-index creation, real `gen_random_uuid()`, real PostGIS `ST_SRID`/`ST_IsEmpty`/`ST_IsValid`/`ST_X`/`ST_Y` constraint evaluation).
-- **Live constraint & trigger behavior tests** (rejecting non-canonical emails, rejecting non-`CULTURAL_PLACE` heritage categories/pins, rejecting invalid bidirectional `resulting_pin_id` combos, rejecting duplicate initial `pin_status_history` rows, rejecting `UPDATE`/`DELETE`/`TRUNCATE` on `audit_logs` and `pin_status_history`, verifying `echomap_app` cannot bypass append-only protection).
-- **Live `npm --prefix backend run migrate` and `migrate:status`** against a real database.
-- **PostgreSQL 15+ column-list `ON DELETE SET NULL (resulting_pin_id)` live runtime check.**
+### Live Local Development Verification (user-verified)
+
+The user subsequently inspected and verified the **local development** database:
+- **Engine:** PostgreSQL 18 + PostGIS 3.7.0.
+- **Migration status:** All 8 migrations applied; **zero pending, modified, or missing migrations**.
+- **Inspected metadata & constraints:**
+  - Live `schema_migrations` records and checksums inspected.
+  - `pin_confirmations` uniqueness constraint inspected: currently enforces pin-wide `UNIQUE (pin_id, user_id)` (a future additive migration is proposed for `D-EDIT-VERIFY` Option B verification rounds; see `ducs/DATABASE_SCHEMA_DESIGN.md` Section 5.6).
+  - `pins` constraints inspected: `chk_pins_administrative_status` currently allows all four statuses (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`) for every pin type; approved `D-STAT` type/status combinations are **not yet enforced** by that constraint and require a future additive migration plus matching backend validation.
+
+*(Scope distinction: This verification applies to **local development only**. Staging and production migrations have **NOT** been executed.)*
+
+### Tests NOT performed (do not assume passed)
+- **Behavioral constraint & trigger runtime tests** (rejecting non-canonical emails, rejecting non-`CULTURAL_PLACE` heritage categories/pins, rejecting invalid bidirectional `resulting_pin_id` combos, rejecting duplicate initial `pin_status_history` rows, rejecting `UPDATE`/`DELETE`/`TRUNCATE` on `audit_logs` and `pin_status_history`, verifying `echomap_app` cannot bypass append-only protection).
+- **Staging / production migration execution** and live PostgreSQL 15+ column-list `ON DELETE SET NULL (resulting_pin_id)` runtime behavior test.
 
 ---
 
-## 6. Database Safety Confirmation
+## 6. Historical Task 4 Authoring Safety Note
 
-- Real PostgreSQL accessed: **No**
-- `npm run migrate` / `migrate:status` executed: **No**
-- SQL migrations applied to any database: **No**
-- Real tables, data, roles, passwords, or extensions modified: **No**
+During original Task 4 SQL authoring (before the user's subsequent local dev migration run):
 - Dependencies added or lockfile changed: **No**
 - Backup files touched (`ducs/BACKEND_MODULE_INVENTORY.backup.md`, `backend/src/config/swagger.ts.backup`): **No**
 - Git commits, pushes, merges, resets, or discards performed: **No**
@@ -208,11 +215,16 @@ All validation ran locally with **no PostgreSQL connection**. `backend/package.j
 
 ---
 
-## 7. Remaining Manual Steps Before Executing Against PostgreSQL
+## 7. Remaining Steps (Post-Local-Dev Verification)
 
-1. Obtain team/mentor approval on Task 4 SQL files and this report.
-2. Resolve **`D-POSTGIS`** and pre-enable PostGIS 3.7 in target environments (verify with read-only SQL above).
-3. Resolve **`D-ROLES`**, provision separate migration/owner and runtime roles, and approve wiring separate migration vs runtime credentials in deployment/`env.ts`.
-4. Authorize running migrations and live PostgreSQL integration tests against a disposable local/staging PostgreSQL 18 + PostGIS 3.7 database.
-5. Resolve **`Q-03`** (Auth ADR) to unblock `create_auth_sessions.sql`, and **`Q-13`** to unblock `create_notifications.sql`.
-6. Resolve **`Q-01`**, **`Q-12`**, and **`Q-16`** before authoring any seed data scripts (boundaries, categories, curated heritage places).
+1. Review and approve proposed additive Phase 2 migrations before creating SQL files:
+   - `auth_sessions` (`Q-03` — approved server-side cookie sessions).
+   - Email verification token storage (`Q-04` — required before launch).
+   - `pins.duplicate_of_pin_id` + index (`D-DUP` — moderator link/unlink).
+   - `D-STAT` type/status combination `CHECK` constraint on `pins` (replacing/supplementing current `chk_pins_administrative_status`).
+   - `D-EDIT-VERIFY` Option B verification-round schema (`pin_verification_rounds`, `pin_confirmations.verification_round_id`, per-round uniqueness).
+   - `notifications` (`Q-13`, once priority & taxonomy are confirmed).
+2. Resolve **`D-ROLES`**, provision separate migration/owner and runtime roles, and approve wiring separate migration vs runtime credentials in deployment/`env.ts`.
+3. Add and run live behavioral integration tests against a disposable PostgreSQL 18 + PostGIS 3.7 database.
+4. Execute migrations in **staging and production** only after approval, PostGIS provisioning (`D-POSTGIS`), and backups.
+5. Resolve **`Q-01`**, **`Q-12`**, and **`Q-16`** before authoring any seed data scripts (boundaries, categories, curated heritage places).

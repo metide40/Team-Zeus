@@ -5,15 +5,15 @@
 | Document | `ducs/DATABASE_SCHEMA_DESIGN.md` |
 | Project | EchoMap Jimma (`metide40/Team-Zeus`) |
 | Task | Task 3 — Application Database Schema Design |
-| Status | **Approved design (Task 3) — Task 4 SQL migrations partially implemented (8 migrations / 11 tables; NOT executed against PostgreSQL)** |
+| Status | **Approved design (Task 3) — 8 migrations / 11 tables applied to local dev PostgreSQL 18 + PostGIS 3.7.0 (staging/prod NOT yet applied)** |
 | Database | PostgreSQL 18 + PostGIS 3.7 |
 | API Base Path | `/api/v1` |
 | Owner | Chara Tolosa (Lucky) — Backend Lead |
 | Reviewers | Adil Abde (Frontend), Muaz Tahir (Dashboard), Meti (Mentor) |
 | Revision | Final pre-approval design revision (`create_users.sql` / conditional `create_auth_sessions.sql` split, bidirectional `heritage_contributions.resulting_pin_id` CHECK, DB vs service email validation guarantees) |
-| Implementation Status | See `ducs/DATABASE_IMPLEMENTATION_REPORT.md` (8 unblocked migrations created in `backend/migrations/`; `create_auth_sessions.sql` deferred on `Q-03` and `create_notifications.sql` deferred on `Q-13`; external `D-POSTGIS`/`D-ROLES` provisioning and live PostgreSQL execution pending explicit approval) |
+| Implementation Status | See `ducs/DATABASE_IMPLEMENTATION_REPORT.md` (8 unblocked migrations created and verified as applied in local dev PostgreSQL 18 + PostGIS 3.7.0; `create_auth_sessions.sql` deferred on `Q-03`, `create_notifications.sql` deferred on `Q-13`; staging/production execution, email-verification token storage, `D-STAT` constraint, `D-DUP` column, and `D-EDIT-VERIFY` Option B verification-round schema remain future additive migrations) |
 
-> **Scope notice:** This document is the approved Task 3 database design reference. Task 4 SQL migrations have been drafted for unblocked tables only and validated statically/with mocks (see `ducs/DATABASE_IMPLEMENTATION_REPORT.md`). No commands have been executed against PostgreSQL, and unresolved decisions remain open.
+> **Scope notice:** This document is the approved Task 3 database design reference updated with approved Phase 2 decisions and proposed future additive designs. Existing 8 migrations have been applied to local development PostgreSQL 18 + PostGIS 3.7.0 (staging/production not yet executed). Any newly added proposal (including `pin_verification_rounds`) is **proposed design pending review — not yet implemented**.
 
 ---
 
@@ -85,11 +85,11 @@ This document proposes the initial relational and geospatial database schema for
 | ID | Topic | Conflict / ambiguity | Schema impact & recommendation |
 | --- | --- | --- | --- |
 | C-01 | Repository topology | `PRD.md`, `IMPLEMENTATION_PLAN.md`, `TEAM_ASSIGNMENTS.md`, `README.md`, and `D-01` describe **three separate repositories**; `SYSTEM_ARCHITECTURE.md` header says three repos while Sections 1 & 3 describe **monorepo workspaces**; `BACKEND_IMPLEMENTATION_PLAYBOOK.md` references `apps/web` and `apps/mobile` (though native mobile apps are a non-goal in `PRD.md`). Actual repo `Team-Zeus` is a monorepo with `backend/`, etc. | No direct DB schema impact (single PostgreSQL/PostGIS DB owned by Backend). Confirm canonical wording with team. |
-| C-02 | Moderator vs Admin for status updates | `PRD.md` `ADM-05` says "Authorized **administrators** can apply administrative status updates with a reason", whereas `PRD.md` Sections 6.4 & 8.2, `SYSTEM_ARCHITECTURE.md` Section 9, and `API_CONTRACT.md` Section 7 allow **Moderator+** (`MODERATOR` and `ADMIN`). | Schema supports both (`source IN ('MODERATOR', 'ADMIN', 'SYSTEM')` and `actor_id` FK). Resolve permission boundary in `Q-08` before implementing endpoint RBAC. |
-| C-03 | Authentication strategy | `DECISIONS_AND_OPEN_QUESTIONS.md` `Q-03` and `SYSTEM_ARCHITECTURE.md` Section 9 treat session vs JWT as **open**. `backend/src/config/swagger.ts` already defines `BearerAuth` (JWT), while `API_CONTRACT.md` has `/auth/refresh` and `/auth/logout`. | `auth_sessions` is designed to stay adaptable to either HTTP-only cookies or Bearer access JWT + refresh token flows; **do not treat `Q-03` as finalized**. See Section 5.2 for exact schema/behavior dependencies awaiting the Auth ADR. |
-| C-04 | Duplicate merge/link workflow | `PRD.md`, `BACKEND_MODULE_INVENTORY.md`, and `DECISIONS_AND_OPEN_QUESTIONS.md` describe a moderator-controlled duplicate link/merge workflow preserving history, while `API_CONTRACT.md` only specifies `GET /pins/nearby` (no merge/link endpoint yet). | Design candidate: nullable `duplicate_of_pin_id` self-FK on `pins` (currently **deferred under `D-DUP` — not implemented in Migration 5**). Optional `duplicate_candidate_pin_id` on `flags` **is** implemented in Migration 7. Original rows are never deleted; audit logs capture link/unlink actions once approved. |
+| C-02 | Moderator vs Admin for status updates | `PRD.md` `ADM-05` says "Authorized **administrators** can apply administrative status updates with a reason", whereas `Q-08` (now **approved**), `PRD.md` Sections 6.4 & 8.2, `SYSTEM_ARCHITECTURE.md` Section 9, and `API_CONTRACT.md` Section 7 allow **Moderator+** (`MODERATOR` and `ADMIN`). | Schema supports both (`source IN ('MODERATOR', 'ADMIN', 'SYSTEM')` and `actor_id` FK). **Resolved by `Q-08`:** moderators may change administrative status, review flags, hide/restore content, and review heritage contributions; user/role/config/category management remain admin-only. Audit-log visibility scope for moderators remains to be specified. |
+| C-03 | Authentication strategy | **Resolved by `Q-03`:** server-side sessions with opaque cryptographically random tokens (hashed in DB) delivered via `HttpOnly` cookies + CSRF protection; Argon2id approved for password hashing. Previously, `backend/src/config/swagger.ts` defined `BearerAuth` (JWT) and `API_CONTRACT.md` assumed `/auth/refresh`. | `auth_sessions` is **NOT yet implemented** in the 8 existing migrations — it must be added via a future additive migration (`create_auth_sessions.sql`). See Section 5.2 for required columns and remaining configurable implementation parameters. |
+| C-04 | Duplicate merge/link workflow | **Resolved by `D-DUP`:** suggest nearby candidates before submission; never auto-reject or auto-merge; moderators control link/unlink while preserving originals, authorship, confirmations, and audit history. | **Proposed future additive migration (NOT implemented in Migration 5):** nullable `pins.duplicate_of_pin_id` self-FK referencing the canonical pin, indexed, with audit logging on link/unlink. Existing `flags.duplicate_candidate_pin_id` (Migration 7) represents only a suspected duplicate attached to a flag, not a permanent link. Moderator link/unlink API endpoints remain contract work. |
 | C-05 | Error/success response envelope | `API_CONTRACT.md` defines `{ data, meta }` and `{ error: { code, message, details } }`. Existing `backend/src/app.ts` health endpoints return `{ success, message, timestamp }`. | No DB schema impact; reconcile API response envelope during Phase 3. |
-| C-06 | `administrative_status` on non-`PROBLEM` pins | `SYSTEM_ARCHITECTURE.md` puts `administrative_status` on all `pins`, while `PRD.md` defines `OPEN`/`IN_PROGRESS`/`RESOLVED`/`ARCHIVED` mainly in the problem lifecycle, plus expiry/archival for `COMMUNITY_UPDATE` (`UPD-04`). | Keep `administrative_status` on `pins` defaulting to `'OPEN'` with nullable `expires_at` for updates. Confirm in review whether `IN_PROGRESS`/`RESOLVED` should be disallowed for non-`PROBLEM` pins at the DB or service layer. |
+| C-06 | `administrative_status` on non-`PROBLEM` pins | **Resolved by `D-STAT`:** `PROBLEM` allows `OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`; `COMMUNITY_UPDATE` and `CULTURAL_PLACE` allow only `OPEN`, `ARCHIVED`. | Existing Migration 5 enforces only the shared domain CHECK (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`). Enforcing valid type/status combinations requires **application-level validation and a future additive DB constraint**. |
 | C-07 | PostGIS extension ownership | `backend/migrations/README.md` states migration commands "never ... enable/disable PostgreSQL extensions", whereas migrations defining `geometry(...)` columns require PostGIS to already be enabled. | Do **not** silently run `CREATE EXTENSION postgis` inside an application migration without explicit team/DBA approval; pre-provision PostGIS or approve a dedicated prerequisite step. |
 | C-08 | `notifications` priority | `API_CONTRACT.md` specifies `/notifications` endpoints; `PRD.md` marks `NOT-01`/`NOT-02` as **P1**; `Q-13` keeps P0 vs P1 open. | Design `notifications` completely, but place it in a separate P1 migration step so it can be approved or deferred cleanly. |
 
@@ -215,46 +215,44 @@ Stores platform accounts, credentials, roles, and account lifecycle states.
 | --- | --- | --- | --- | --- |
 | `id` | `UUID` | NN | `gen_random_uuid()` | PK |
 | `email` | `TEXT` | NN | — | Private; never exposed in public DTOs. DB guarantees non-empty, `LOWER()` lowercase, no POSIX `[[:space:]]` whitespace, and uniqueness: `CONSTRAINT uq_users_email UNIQUE (email)` + `CHECK (char_length(email) > 0 AND email = LOWER(email) AND email !~ '[[:space:]]')`. Trimming, Unicode whitespace, and control-character rejection are enforced by the service layer (Section 4.5; max length tracked in `D-LEN`). |
-| `password_hash` | `TEXT` | NN | — | Opaque modern password hash string (e.g., Argon2id / bcrypt; algorithm finalized in `Q-03` Auth ADR without changing this `TEXT` column). `CHECK (char_length(btrim(password_hash)) > 0)`. Private. |
+| `password_hash` | `TEXT` | NN | — | **Argon2id** (approved algorithm) opaque password hash string; never exposed in DTOs. `CHECK (char_length(btrim(password_hash)) > 0)`. Cost parameters remain configurable at implementation time. |
 | `display_name` | `TEXT` | NN | — | Public-facing name/pseudonym. **No DB length `CHECK` implemented in Migration 2**; service/DB length limits deferred under `D-LEN`. |
 | `role` | `TEXT` | NN | `'RESIDENT'` | `CHECK (role IN ('RESIDENT', 'MODERATOR', 'ADMIN'))`. Platform permission only, not municipal authority. |
 | `account_status` | `TEXT` | NN | `'ACTIVE'` | `CHECK (account_status IN ('ACTIVE', 'SUSPENDED', 'DEACTIVATED'))`. |
 | `preferred_language` | `TEXT` | NN | `'en'` | Flexible `TEXT` with default `'en'` (**no DB allowlist `CHECK` implemented in Migration 2**). Multilingual support is a product requirement with English (`en`), Afaan Oromo (`om`), and Amharic (`am`) as the initial planned application languages; additional languages may be considered later (`Q-12`). |
-| `email_verified_at` | `TIMESTAMPTZ` | NULL | `NULL` | Optional hook for `Q-04` (email verification decision). |
+| `email_verified_at` | `TIMESTAMPTZ` | NULL | `NULL` | **Already implemented in Migration 2.** Tracks email verification timestamp (`Q-04` approved: email verification is required before normal authenticated platform actions). |
 | `created_at` | `TIMESTAMPTZ` | NN | `NOW()` | Creation timestamp. |
 | `updated_at` | `TIMESTAMPTZ` | NN | `NOW()` | Maintained by `set_updated_at()` trigger. |
 
-### 5.2 `auth_sessions` *(provisional — final details depend on open `Q-03`)*
+### 5.2 `auth_sessions` *(required future additive migration — NOT in the 8 existing migrations)*
 
-Supports `POST /auth/refresh`, `POST /auth/logout`, session revocation, and optional token rotation. Designed to accommodate either HTTP-only cookie sessions or access JWT + refresh token flows while **`Q-03` remains open and undecided**.
+**Approved `Q-03` architecture:** Server-side sessions using opaque, cryptographically random session tokens delivered via `HttpOnly` cookies (with environment-appropriate `Secure` and `SameSite` attributes) and CSRF protection. Only token hashes are stored in the database. Sessions must support expiration, rotation, and revocation (including on logout and account deletion/anonymization). Do **not** use Bearer JWT/refresh-token as the primary authentication model.
+
+> **Implementation status:** `auth_sessions` does **not** exist yet in `backend/migrations/`. Add it via a future additive migration (`create_auth_sessions.sql`).
 
 | Column | Type | Null | Default | Notes / Constraints |
 | --- | --- | --- | --- | --- |
 | `id` | `UUID` | NN | `gen_random_uuid()` | PK |
 | `user_id` | `UUID` | NN | — | FK → `users(id)` `ON DELETE CASCADE` |
-| `token_hash` | `TEXT` | NN | — | `UNIQUE`, `CHECK (char_length(btrim(token_hash)) > 0)`. SHA-256/HMAC hash of opaque session/refresh token (scheme finalized in `Q-03`). **Never store raw tokens.** |
+| `token_hash` | `TEXT` | NN | — | `UNIQUE`, `CHECK (char_length(btrim(token_hash)) > 0)`. Hash of opaque server-side session token (exact hash construction/pepper configurable). **Never store raw tokens.** |
 | `expires_at` | `TIMESTAMPTZ` | NN | — | `CHECK (expires_at > created_at)` |
-| `revoked_at` | `TIMESTAMPTZ` | NULL | `NULL` | `CHECK (revoked_at IS NULL OR revoked_at >= created_at)`. Set on logout, rotation, or admin suspension. |
-| `replaced_by_session_id` | `UUID` | NULL | `NULL` | Self-FK → `auth_sessions(id)` `ON DELETE SET NULL`. `CHECK (replaced_by_session_id IS NULL OR replaced_by_session_id <> id)`. Optional refresh-token rotation tracking / reuse detection (see `Q-03` dependencies below). |
-| `user_agent` | `TEXT` | NULL | `NULL` | Optional truncated device info; evaluate under privacy/retention policy (`Q-14`). |
+| `revoked_at` | `TIMESTAMPTZ` | NULL | `NULL` | `CHECK (revoked_at IS NULL OR revoked_at >= created_at)`. Set on logout, rotation, suspension, or account anonymization (`Q-14`). |
+| `replaced_by_session_id` | `UUID` | NULL | `NULL` | Self-FK → `auth_sessions(id)` `ON DELETE SET NULL`. `CHECK (replaced_by_session_id IS NULL OR replaced_by_session_id <> id)`. Supports session rotation tracking and reuse detection if enabled. |
+| `user_agent` | `TEXT` | NULL | `NULL` | Optional truncated device info; evaluate retention/purge under `Q-14`. |
 | `created_at` | `TIMESTAMPTZ` | NN | `NOW()` | Creation timestamp. |
-| `last_used_at` | `TIMESTAMPTZ` | NULL | `NULL` | `CHECK (last_used_at IS NULL OR last_used_at >= created_at)`. Optional refresh/activity tracking. |
+| `last_used_at` | `TIMESTAMPTZ` | NULL | `NULL` | `CHECK (last_used_at IS NULL OR last_used_at >= created_at)`. Optional activity tracking. |
 
-#### Unresolved design dependencies on `Q-03` (do NOT assume finalized)
+#### Configurable implementation parameters still open under `Q-03`
 
-Do not freeze `create_auth_sessions.sql` (Section 11, Step 10) into an executable migration until an Auth ADR resolves `Q-03`. Because `create_auth_sessions.sql` is decoupled from `create_users.sql` (Step 2), keeping `Q-03` open does **not** block core schema migrations Steps 1–9:
+- Session lifetime (idle and absolute expiration TTLs).
+- Cookie name and exact `Secure` / `SameSite` / `Domain` / `Path` values per environment.
+- Session rotation triggers and reuse-detection policy (and whether `token_family_id` or `revoked_reason` is needed).
+- Token-hash algorithm and secret/pepper configuration (e.g., SHA-256 vs HMAC-SHA-256).
+- CSRF protection mechanism (e.g., synchronizer token or double-submit cookie) and header name.
 
-| Concern | Shared under both options | If Option A: HTTP-only cookie session | If Option B: Access JWT + opaque refresh token |
-| --- | --- | --- | --- |
-| What `token_hash` stores | Hashed opaque server-side secret only (never raw token) | Hash of the opaque session cookie ID | Hash of the opaque refresh token (stateless access JWTs are not stored here) |
-| `replaced_by_session_id` | Self-FK nullable column | Typically unused unless session-ID rotation is adopted (e.g., on privilege change) | Supports refresh-token rotation chains; if whole-family revocation on reuse is required, consider adding a `token_family_id` or `revoked_reason` column in the ADR |
-| `POST /auth/refresh` contract | Endpoint exists in `API_CONTRACT.md` | Must clarify whether refresh slides expiry/rotates session cookie or is replaced/simplified | Issues new short-lived access JWT and rotates refresh token |
-| Immediate revocation on logout / suspension | Setting `revoked_at` immediately invalidates the row | Next authenticated request is rejected immediately | Immediately blocks refresh; **already-issued stateless access JWTs remain valid until TTL expiry** unless TTL is short or an added revocation mechanism (e.g., `users.session_version`) is chosen |
-| OpenAPI (`backend/src/config/swagger.ts`) | Base `/api/v1` contract | Must update `BearerAuth` security scheme to cookie auth | Aligns with `BearerAuth` access JWT; refresh credential transport (cookie vs body) still needs definition |
-| CSRF & cookie attributes | Enforced in HTTP middleware, not DB schema | Requires CSRF protection + `HttpOnly`/`Secure`/`SameSite` policy (no DB table unless DB-backed CSRF store is chosen) | Still requires CSRF protection if the refresh token travels in an HTTP-only cookie |
-| Hashing, TTLs & password algo | `TEXT` / `TIMESTAMPTZ` accommodate choices | Finalize SHA-256 vs HMAC-SHA-256 (with pepper), idle/absolute TTLs, and Argon2id vs bcrypt | Same, plus separate access-JWT TTL vs refresh-token TTL and signing algorithm/key rotation |
+#### Email verification token storage *(required future additive migration — `Q-04`)*
 
-*(Note: `Q-04` also determines whether email-verification or password-reset token tables are needed separately from `auth_sessions`.)*
+`users.email_verified_at` already exists in Migration 2, **but no verification token table exists yet**. Because `Q-04` is approved (single-use, expiring verification tokens; rate-limited verification and resend requests), a future additive migration must add secure token storage (storing **only token hashes**, `user_id` FK, `expires_at`, `used_at` / single-use enforcement, and `created_at`). Email delivery provider and configuration remain launch prerequisites.
 
 ### 5.3 `pin_categories`
 
@@ -293,9 +291,9 @@ Unified geospatial table for all three pin types exposed via `/api/v1/pins`.
 | `location` | `geometry(Point, 4326)` | NN | — | PostGIS 2D WGS84 point (`SRID 4326`). `NOT ST_IsEmpty(location)`, valid lon `[-180, 180]` and lat `[-90, 90]` (see Section 7.2). |
 | `neighborhood` | `TEXT` | NULL | `NULL` | Optional free-text/validated neighborhood or kebele label until `Q-02` defines pilot boundaries; `CHECK (neighborhood IS NULL OR char_length(btrim(neighborhood)) > 0)`. |
 | `community_verification_state` | `TEXT` | NN | `'UNCONFIRMED'` | `CHECK (community_verification_state IN ('UNCONFIRMED', 'COMMUNITY_CONFIRMED'))`. Distinct from administrative status. |
-| `administrative_status` | `TEXT` | NN | `'OPEN'` | `CHECK (administrative_status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'))`. Initialized to `'OPEN'` with its initial `pin_status_history` row in the same transaction; subsequent changes occur only via authorized workflow + `pin_status_history` + `audit_logs`. |
+| `administrative_status` | `TEXT` | NN | `'OPEN'` | Currently in applied Migration 5 (`chk_pins_administrative_status`): `CHECK (administrative_status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'))` — **allows all four statuses for every pin type**. **Approved `D-STAT` rule (requires app-level validation + future additive DB constraint):** `PROBLEM` allows `OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`; `COMMUNITY_UPDATE` and `CULTURAL_PLACE` allow only `OPEN`, `ARCHIVED`. Initialized to `'OPEN'` with its initial `pin_status_history` row in the same transaction; subsequent changes occur only via authorized workflow + `pin_status_history` + `audit_logs`. |
 | `visibility` | `TEXT` | NN | `'PUBLIC'` | `CHECK (visibility IN ('PUBLIC', 'HIDDEN', 'REMOVED'))`. Separate from `administrative_status`. |
-| `duplicate_of_pin_id` *(deferred — not implemented)* | `UUID` | NULL | `NULL` | **Deferred under `D-DUP` (omitted from Migration 5).** Proposed self-FK → `pins(id)` `ON DELETE SET NULL` + `CHECK (duplicate_of_pin_id IS NULL OR duplicate_of_pin_id <> id)` if a single-link design is approved. *(Distinct from `flags.duplicate_candidate_pin_id`, which **is** implemented in Migration 7.)* |
+| `duplicate_of_pin_id` *(proposed future additive migration — NOT implemented)* | `UUID` | NULL | `NULL` | **NOT in Migration 5.** Recommended future addition under approved `D-DUP`: nullable self-FK → `pins(id)` `ON DELETE SET NULL` referencing the canonical pin, indexed, with `CHECK (duplicate_of_pin_id IS NULL OR duplicate_of_pin_id <> id)`. Preserves the original pin, authorship, confirmations, and audit history. *(Distinct from `flags.duplicate_candidate_pin_id`, which **is** implemented in Migration 7 and represents only a suspected duplicate on a flag.)* |
 | `expires_at` | `TIMESTAMPTZ` | NULL | `NULL` | Optional expiry for time-sensitive `COMMUNITY_UPDATE` pins (`UPD-04`). Proposed constraint: `CHECK (expires_at IS NULL OR type = 'COMMUNITY_UPDATE')`. |
 | `source_attribution` | `TEXT` | NULL | `NULL` | Provenance/attribution for curated `CULTURAL_PLACE` entries (`HER-02`, `HER-05`; confirm whether applicable to other types in `Q-16`). |
 | `created_at` | `TIMESTAMPTZ` | NN | `NOW()` | Creation timestamp. |
@@ -339,20 +337,45 @@ AND p.visibility = 'PUBLIC'
 - **Non-public / privileged access:** Moderators/admins reviewing `HIDDEN` or `REMOVED` pins in the Dashboard (or owners where permitted by policy) must pass explicit RBAC authorization; unstripped images (`exif_stripped = FALSE`) must **never** be exposed publicly under any circumstance and should not be uploaded to publicly readable object storage.
 - **Object-storage alignment (`Q-11`, `Q-14`):** Filtering the SQL query does **not** revoke direct access to an already-public `public_url`. If a photo is soft-deleted or its parent pin changes to `HIDDEN`/`REMOVED`, the API must omit it immediately, and the media storage strategy chosen in `Q-11` (e.g., short-lived signed URLs, private bucket delivery, or object invalidation/removal upon deletion) must prevent leaking unstripped, deleted, or hidden-pin assets.
 
-### 5.6 `pin_confirmations`
+### 5.6 `pin_confirmations` *(applied in Migration 6)* & Proposed Verification-Round Model *(`D-EDIT-VERIFY` Option B — proposed design pending review, NOT implemented)*
 
-Tracks unique "Confirm this report" corroborations.
+**Current applied schema (Migration 6):** `pin_confirmations` currently stores `(id, pin_id, user_id, created_at)` with `UNIQUE (pin_id, user_id)` and `ON DELETE RESTRICT` on both FKs. That pin-wide uniqueness constraint **does not yet support** re-confirmation across verification rounds under approved **Option B (`D-EDIT-VERIFY`)**.
 
-| Column | Type | Null | Default | Notes / Constraints |
+**Service-enforced invariants:**
+- A user **cannot** confirm a pin they authored (`user_id <> pin.author_id`).
+- A user may confirm a given pin only once **within a particular verification round** (currently enforced pin-wide by `UNIQUE (pin_id, user_id)` until the future additive round migration is approved and applied).
+- Only **verified** (`email_verified_at IS NOT NULL`) and otherwise eligible resident accounts count (`Q-06`).
+- **Approved quorum (`Q-06`):** `3` distinct eligible residents, kept **configurable** (env/config setting, never hardcoded in SQL).
+- Only confirmations belonging to the **current verification round** count toward that round's quorum; prior-round confirmations never count toward a new round's quorum.
+- Community verification state updates **transactionally** when the threshold is reached (locking the target `pins` row / current round as needed) and **must never** automatically change `pins.administrative_status` to `RESOLVED`.
+- **Minor edits** (spelling, wording) keep the current round and existing confirmations.
+
+#### Proposed future additive model: `pin_verification_rounds` *(pending review — NOT implemented)*
+
+To implement **Option B (`D-EDIT-VERIFY`)** cleanly via a future **additive migration** (without altering the 8 applied migrations or deleting historical confirmation rows):
+
+| Column | Type | Null | Default | Notes / Constraints (Proposed) |
 | --- | --- | --- | --- | --- |
 | `id` | `UUID` | NN | `gen_random_uuid()` | PK |
-| `pin_id` | `UUID` | NN | — | FK → `pins(id)` `ON DELETE RESTRICT` |
-| `user_id` | `UUID` | NN | — | FK → `users(id)` `ON DELETE RESTRICT` |
+| `pin_id` | `UUID` | NN | — | FK → `pins(id)` `ON DELETE RESTRICT`. |
+| `round_number` | `INTEGER` | NN | — | Positive sequence per pin (`CHECK (round_number >= 1)`), `UNIQUE (pin_id, round_number)`. |
+| `is_current` | `BOOLEAN` | NN | `TRUE` | Exactly one active round per pin via partial unique index: `CREATE UNIQUE INDEX uq_pin_verification_rounds_current ON pin_verification_rounds (pin_id) WHERE is_current = TRUE;` *(Alternative: `closed_at IS NULL` partial unique index; confirm preference during review.)* |
+| `opened_by` | `UUID` | NULL | `NULL` | FK → `users(id)` `ON DELETE RESTRICT` (author, moderator, or `NULL` for system backfill). |
+| `reason` | `TEXT` | NULL | `NULL` | Optional reason/event label (e.g., initial creation, material location/category/description edit). |
+| `closed_at` | `TIMESTAMPTZ` | NULL | `NULL` | Set when superseded by a newer round (`CHECK ((is_current = TRUE AND closed_at IS NULL) OR (is_current = FALSE AND closed_at IS NOT NULL))`). |
 | `created_at` | `TIMESTAMPTZ` | NN | `NOW()` | |
 
-**Unique constraint:** `UNIQUE (pin_id, user_id)` (`VER-02`).
-
-**Service-enforced invariant:** A user **cannot** confirm a pin they authored (`user_id <> pin.author_id`), and only eligible pin types/visibilities may be confirmed. This cross-table rule is enforced inside the confirmation transaction (optionally backed by a row-lock on `pins` when recalculating `community_verification_state` against the configured `VERIFICATION_QUORUM`).
+**Key structural & referential-integrity constraints (proposed):**
+- **Same-pin confirmation integrity:** Add `UNIQUE (id, pin_id)` on `pin_verification_rounds`. On `pin_confirmations`, add `verification_round_id UUID NOT NULL` with a composite FK: `(verification_round_id, pin_id) REFERENCES pin_verification_rounds(id, pin_id) ON DELETE RESTRICT`. This prevents a confirmation row from pointing to a round that belongs to a different pin.
+- **Per-round uniqueness:** Replace the current pin-wide `UNIQUE (pin_id, user_id)` constraint on `pin_confirmations` with `UNIQUE (verification_round_id, user_id)` so a resident can confirm **at most once per round**, while residents who confirmed in earlier rounds **may confirm again** in a new round.
+- **Current round identification:** The partial unique index on `pin_verification_rounds (pin_id) WHERE is_current = TRUE` guarantees at most one current round per pin at the database level. Optionally, `pins` could also store a cached FK `current_verification_round_id` (evaluate trade-off between join simplicity and sync discipline during review).
+- **Additive migration & backfill:** Existing pins receive an initial `round_number = 1, is_current = TRUE` row; existing `pin_confirmations` rows are backfilled with that round's `id` **without deleting any confirmation rows** before adding `NOT NULL` and switching the unique constraint to `(verification_round_id, user_id)`.
+- **Transactional lifecycle:**
+  1. **Pin creation:** Insert `pins` + initial `OPEN` `pin_status_history` + initial `pin_verification_rounds` (`round_number = 1, is_current = TRUE`) in **one transaction**.
+  2. **Confirm pin:** Lock target pin / current round → verify verified eligible resident (`user_id <> pin.author_id`) → `INSERT INTO pin_confirmations (pin_id, verification_round_id, user_id)` for the current round → count distinct eligible confirmations **for that round only** → set `pins.community_verification_state = 'COMMUNITY_CONFIRMED'` if `count >= VERIFICATION_QUORUM` (never touching `administrative_status`).
+  3. **Remove current-round confirmation (`DELETE /pins/:pinId/confirmations/me`):** Lock target pin / current round → delete the user's confirmation **in the current round** → recalculate distinct eligible confirmations **for that round only** → if `count < VERIFICATION_QUORUM` (default `3`, configurable), set `pins.community_verification_state = 'UNCONFIRMED'`; if `count >= VERIFICATION_QUORUM`, retain `COMMUNITY_CONFIRMED`. Historical confirmations from closed rounds never affect current state, removal never changes `pins.administrative_status`, and historical verification-round/audit records are preserved. *(Whether confirmations from closed rounds may be deleted remains an open policy question.)*
+  4. **Material edit:** Lock target pin → mark current round `is_current = FALSE, closed_at = NOW()` → insert next round (`round_number = prev + 1, is_current = TRUE`) → reset `pins.community_verification_state = 'UNCONFIRMED'` → write `audit_logs` entry recording the material edit and new round — **preserving all prior rounds and confirmations intact**.
+- **Audit & history:** Previous rounds and their confirmations remain queryable for auditing and never count toward a new round's quorum. *(Whether `pin_verification_rounds` should also carry append-only/restricted update policies beyond closing `is_current`/`closed_at` remains an open design question.)*
 
 ### 5.7 `pin_progress_feedback`
 
@@ -963,8 +986,10 @@ CHECK (
 - **Email normalization & validation (broader than DB `CHECK`):** Using one shared helper before every lookup or write, trim surrounding whitespace (ASCII and Unicode), convert to lowercase (locale-independent), reject empty addresses, reject internal whitespace (including Unicode whitespace), reject control characters, and validate email syntax/length (`D-LEN`). The DB `CHECK` adds defense-in-depth for non-empty, `LOWER()`, and POSIX `[[:space:]]` only (Section 4.5).
 - **No self-confirmation:** `pin_confirmations.user_id <> pins.author_id` (enforced inside transaction while locking `pins` row if needed).
 - **Eligible pin types for participation:** Confirm which pin types allow confirmations, progress feedback, and `IN_PROGRESS`/`RESOLVED` status transitions (pending `D-STAT`; enforce in services rather than hardcoding unapproved DB restrictions).
-- **Community verification quorum:** `VERIFICATION_QUORUM` is configurable via env and **not** approved at `3`; never embed `3` in a SQL trigger/constraint.
-- **Duplicate detection radius & time window:** `DUPLICATE_RADIUS_METERS` is configurable and **not** approved at `25m`; never embed `25` in SQL.
+- **Community verification quorum:** **Approved at `3` distinct eligible residents (`Q-06`)**, kept configurable via env/config (`VERIFICATION_QUORUM`) and never hardcoded in a SQL trigger/constraint. Reaching quorum must never set `administrative_status = 'RESOLVED'`.
+- **Material edit re-verification (`D-EDIT-VERIFY` Option B):** Material edits (location, category, or substantially changed description) close the current verification round, open a new round, and reset `pins.community_verification_state` to `'UNCONFIRMED'` **without deleting prior rounds or `pin_confirmations` rows**. Only current-round confirmations count toward the configurable quorum of `3`; previous-round confirmers may confirm again once per new round. Exact rule for "substantial" description changes remains an open implementation detail.
+- **Type-specific administrative status (`D-STAT`):** Enforce `PROBLEM` (`OPEN`/`IN_PROGRESS`/`RESOLVED`/`ARCHIVED`) and `COMMUNITY_UPDATE`/`CULTURAL_PLACE` (`OPEN`/`ARCHIVED`) at the service layer and via a future additive DB `CHECK` constraint on `pins` (not yet in Migration 5).
+- **Duplicate detection radius & time window:** `DUPLICATE_RADIUS_METERS` is configurable (`D-DUP`); no numerical radius is approved and nothing is hardcoded in SQL. Never auto-reject or auto-merge duplicate candidates.
 - **Community feedback isolation:** `PUT /pins/:pinId/progress-feedback` writes only to `pin_progress_feedback` (never `pins.administrative_status`).
 - **Category active check:** Reject new pins and new heritage proposals targeting `pin_categories.is_active = FALSE` while allowing existing pins to keep historical categories.
 - **Non-empty heritage correction/addition:** For `CORRECTION`/`ADDITION`, require at least one proposed field or `source_attribution`.
@@ -1015,7 +1040,7 @@ CHECK (
 
 *(Because `audit_logs` and `pin_status_history` use `ON DELETE RESTRICT` on all FKs, no parent deletion can trigger a cascading `DELETE` or `UPDATE` against append-only tables.)*
 
-> **Account deletion note (`Q-14`):** If a future retention/GDPR-style policy requires hard deletion or PII anonymization of a user, prefer an explicit anonymization workflow (scrub `email`/`password_hash`/`display_name` to a tombstone, revoke all sessions, delete `notifications`, set `account_status = 'DEACTIVATED'`) so civic reports, status histories, and audit logs remain intact.
+> **Account deletion policy (`Q-14` — approved):** Use **anonymization, not hard deletion**. Anonymize the user account while preserving necessary historical relationships (`pins`, `pin_confirmations`, `pin_status_history`, `audit_logs`), revoke all active `auth_sessions`, and prevent the anonymized account from signing in again. Exact anonymized field values (tombstone format), retention periods, and photo/session metadata purge policy remain open implementation details.
 
 ---
 
@@ -1176,20 +1201,20 @@ Items below are **not** silently resolved by this design and must be confirmed b
 | --- | --- | --- | --- |
 | `Q-01` | Authoritative Jimma City boundary polygon & source | Required before seeding `service_area_boundaries` and enabling strict `ST_Covers` geofencing. Also decide behavior when no active boundary exists (fail closed vs dev flag). | Chara + Meti |
 | `Q-02` | Pilot neighborhoods / kebeles | Determines whether `pins.neighborhood` stays free-text/allowlist or evolves into a normalized `neighborhoods` PostGIS table. | All |
-| `Q-03` | Authentication / session strategy | **UNRESOLVED.** Finalize HTTP-only cookies vs Bearer access JWT + refresh tokens (reconcile `swagger.ts`), refresh/CSRF behavior, token TTLs, hashing scheme (`SHA-256` vs `HMAC`), password hashing algorithm (Argon2id vs bcrypt), and rotation reuse policy via Auth ADR before finalizing `create_auth_sessions.sql` (Step 10, Section 5.2). Does **not** block `create_users.sql` (Step 2) or core schema Steps 3–9. | Chara |
-| `Q-04` | Email verification & password reset | Confirms whether `users.email_verified_at` is actively enforced at pilot launch and whether a password-reset/verification token table is needed. | Chara |
-| `Q-05` | Mandatory photo policy for problem reports | Application validation rule (schema supports 0..N photos per pin). | All |
-| `Q-06` | Community confirmation quorum | Proposed `3` is **not approved**. Kept as env/config value; never hardcoded in SQL. | Chara + Meti |
-| `Q-07` | Author edit/delete rules & progress-feedback history | Defines which fields owners may edit on `pins`, whether `pin_status_history` or `audit_logs` records author edits, and whether toggling `pin_progress_feedback` needs its own history table. | All |
-| `Q-08` | Moderator vs Admin exact permissions | Resolve conflict `C-02` (`ADM-05` vs `API_CONTRACT.md` for `PATCH /admin/pins/:pinId/status`), moderator `audit_logs` visibility scope, and category management permissions. | Chara + Meti |
+| `Q-03` | Authentication / session strategy | **APPROVED (server-side HttpOnly cookie sessions + CSRF + Argon2id).** Do **not** use Bearer JWT/refresh-token as primary auth. Remaining configurable details: session lifetime, cookie attributes, rotation/reuse policy, token-hash params, Argon2id cost params. `create_auth_sessions.sql` remains a **required future additive migration**. | Chara |
+| `Q-04` | Email verification & password reset | **APPROVED (email verification required).** `users.email_verified_at` already exists in Migration 2. Token storage table (hashed, single-use, expiring tokens) and email delivery provider/config remain **future implementation work**. | Chara |
+| `Q-05` | Photo policy for problem reports | **APPROVED (optional photo; upload or client-side camera capture via same backend pipeline; EXIF stripping; safe public variants; private originals; storage abstraction).** Storage provider remains open (`Q-11`). | All |
+| `Q-06` | Community confirmation quorum | **APPROVED (`3` distinct eligible verified residents, configurable via env).** Never hardcoded in SQL; never sets `administrative_status = 'RESOLVED'`. | Chara + Meti |
+| `Q-07` | Author edit/delete rules & progress-feedback history | **APPROVED (`Q-07` & `D-EDIT-VERIFY` Option B).** Owners may edit title, description, category, location, and own photos; pin type immutable; audit history preserved; material edits start a new verification round and reset `community_verification_state` without deleting prior rounds/confirmations (prior confirmers may confirm again once per new round). Open: exact rule for "substantial" description change, whether `pins.current_verification_round_id` should be cached, and whether `pin_progress_feedback` toggles need a history table. | All |
+| `Q-08` | Moderator vs Admin exact permissions | **APPROVED.** Moderators: review flags, hide/restore content, change administrative pin status, review heritage contributions. Admins only: user management, role management, system config, category management. Open: moderator `audit_logs` visibility scope and read-only category access. | Chara + Meti |
 | `Q-11` | Media storage provider & upload flow | Determines `pin_photos.storage_provider`, `public_url` vs signed URLs, object-storage protection/invalidation for unstripped, soft-deleted, or `HIDDEN`/`REMOVED`-pin photos, max file size, and allowed MIME types. | Chara |
 | `Q-12` | Categories, taxonomy & localization strategy | Multilingual support is an adopted **product requirement** with English (`en`), Afaan Oromo (`om`), and Amharic (`am`) as the initial planned application languages (additional languages may be considered as community needs are assessed). `users.preferred_language` currently stores flexible `TEXT DEFAULT 'en'` with no DB allowlist `CHECK`. Remaining open items: final category codes per pin type (`PRD.md` 8.1 is illustrative), code naming format, and whether `pin_categories` stores `label_en`/`label_om`/`label_am` columns vs JSONB vs frontend-only translations. | Adil + All |
 | `Q-13` | Notifications priority & event taxonomy | Confirm whether `notifications` ships in P0 or P1 and agree on exact `type` values and payload shapes. | All |
-| `Q-14` | Data retention, deletion & anonymization policy | Decides hard-delete vs anonymization for `users`, retention of `auth_sessions.user_agent`, `pin_photos` cleanup window, and retention/maintenance-purge procedures for append-only `audit_logs` and `pin_status_history`. | Chara + Meti |
+| `Q-14` | Data retention, deletion & anonymization policy | **APPROVED (anonymization, not hard deletion; revoke active sessions; block sign-in; preserve historical relationships).** Open: exact anonymized field values, retention periods, and photo/session metadata purge policy. | Chara + Meti |
 | `Q-15` | Flag reasons & appeals workflow | **Eight flag reasons provisionally approved and implemented** in Migration 7 (`chk_flags_reason`, Section 5.9). Whether an `appeals` table is needed later remains deferred from MVP. | All |
 | `Q-16` | Heritage attribution & curation policy | Confirm required attribution fields, whether `source_attribution` applies beyond `CULTURAL_PLACE`, and whether `NEW_PLACE` submissions require moderation for trusted roles. | Adil + Muaz |
-| New (`D-DUP`) | Duplicate radius, time window & multi-link policy | **Deferred — `pins.duplicate_of_pin_id`, its self-FK, CHECK, and index are NOT implemented in Migration 5.** Proposed `25m` radius is **not approved**. Confirm single `duplicate_of_pin_id` FK vs many-to-many `pin_duplicate_links` table and add link/unlink endpoints to `API_CONTRACT.md`. *(Separate `flags.duplicate_candidate_pin_id` is implemented in Migration 7.)* | Chara + Muaz + Meti |
-| New (`D-STAT`) | `administrative_status` & transition rules across pin types | Confirm whether `COMMUNITY_UPDATE` and `CULTURAL_PLACE` pins restrict `administrative_status` to `OPEN`/`ARCHIVED` (or allow `IN_PROGRESS`/`RESOLVED`), whether they always receive an initial `OPEN` `pin_status_history` row, and which status transitions (e.g., reopening `RESOLVED`/`ARCHIVED`) are permitted. | Chara + Meti |
+| New (`D-DUP`) | Duplicate radius, time window & link workflow | **APPROVED policy (suggest nearby, never auto-reject/auto-merge, moderator link/unlink preserving originals & history, configurable radius).** Proposed future additive column `pins.duplicate_of_pin_id` + index is **NOT implemented in Migration 5** (distinct from `flags.duplicate_candidate_pin_id` in Migration 7). Open: numeric radius, time window, exact link/unlink API paths. | Chara + Muaz + Meti |
+| New (`D-STAT`) | `administrative_status` & transition rules across pin types | **APPROVED combinations:** `PROBLEM` (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `ARCHIVED`); `COMMUNITY_UPDATE` & `CULTURAL_PLACE` (`OPEN`, `ARCHIVED`). Migration 5 currently has only the shared domain CHECK — add type/status constraint via future additive migration. Open: transition graph (e.g., reopening) and non-`PROBLEM` initial `OPEN` history rows. | Chara + Meti |
 | New (`D-POSTGIS`) | PostGIS extension provisioning | Confirm who/what step enables PostGIS 3.7 in dev/staging/prod since Task 2 migrations do not manage extensions. | Chara |
 | New (`D-ROLES`) | Database role separation & migration credentials | Confirm exact migration/owner vs runtime role names, provisioning ownership (dev vs staging/prod), post-migration grant automation, and how separate migration vs runtime `DATABASE_URL` credentials will be wired (`env.ts` currently defines one URL). | Chara |
 | New (`D-HIST-INIT`) | Initial `pin_status_history` row conventions | Confirm `source = 'SYSTEM'` (vs allowing `'MODERATOR'`/`'ADMIN'` on curated creation), whether `actor_id` is `NULL` or the creating user's ID, and the agreed non-empty initial `reason` text for new pins. | Chara + Meti |
