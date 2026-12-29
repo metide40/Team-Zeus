@@ -1,4 +1,19 @@
-import type { ApiResponse, HeritageSite, PinItem } from './apiTypes';
+import type {
+  ApiResponse,
+  HeritageSite,
+  PinCategoryOption,
+  PinItem,
+} from './apiTypes';
+
+// Provisional mock categories pending backend pin_categories API & Q-12 validation.
+export const mockPinCategories: PinCategoryOption[] = [
+  { code: 'ROAD_INFRASTRUCTURE', label: 'Road Infrastructure' },
+  { code: 'WATER_SUPPLY', label: 'Water Supply' },
+  { code: 'ELECTRICITY', label: 'Electricity' },
+  { code: 'WASTE_MANAGEMENT', label: 'Waste Management' },
+  { code: 'CULTURAL_HERITAGE', label: 'Cultural Heritage' },
+  { code: 'PUBLIC_SAFETY', label: 'Public Safety' },
+];
 
 export const mockPinsResponse: ApiResponse<PinItem[]> = {
   data: [
@@ -9,7 +24,7 @@ export const mockPinsResponse: ApiResponse<PinItem[]> = {
       description: 'Large potholes slowing traffic and affecting local transit.',
       category: 'ROAD_INFRASTRUCTURE',
       administrativeStatus: 'IN_PROGRESS',
-      communityVerificationState: 'VERIFIED',
+      communityVerificationState: 'COMMUNITY_CONFIRMED',
       latitude: 7.6731,
       longitude: 36.8344,
       neighborhood: 'Merkato',
@@ -23,7 +38,7 @@ export const mockPinsResponse: ApiResponse<PinItem[]> = {
       description: 'Residents report low pressure during morning hours.',
       category: 'WATER_SUPPLY',
       administrativeStatus: 'OPEN',
-      communityVerificationState: 'VERIFIED',
+      communityVerificationState: 'COMMUNITY_CONFIRMED',
       latitude: 7.6695,
       longitude: 36.8421,
       neighborhood: 'Kochi',
@@ -37,7 +52,7 @@ export const mockPinsResponse: ApiResponse<PinItem[]> = {
       description: 'Several poles are unlit in the evening near the main junction.',
       category: 'ELECTRICITY',
       administrativeStatus: 'RESOLVED',
-      communityVerificationState: 'UNVERIFIED',
+      communityVerificationState: 'UNCONFIRMED',
       latitude: 7.6812,
       longitude: 36.8554,
       neighborhood: 'Kito Furdisa',
@@ -47,7 +62,6 @@ export const mockPinsResponse: ApiResponse<PinItem[]> = {
   ],
   meta: {
     total: 3,
-    page: 1,
     limit: 20,
     source: 'mock',
   },
@@ -76,7 +90,6 @@ export const mockHeritageResponse: ApiResponse<HeritageSite[]> = {
   ],
   meta: {
     total: 2,
-    page: 1,
     limit: 20,
     source: 'mock',
   },

@@ -1,6 +1,5 @@
 export interface ApiMeta {
   total?: number;
-  page?: number;
   limit?: number;
   cursor?: string;
   source?: 'mock' | 'api';
@@ -16,30 +15,33 @@ export type PinType =
   | 'COMMUNITY_UPDATE'
   | 'CULTURAL_PLACE';
 
-export type PinCategory =
-  | 'ROAD_INFRASTRUCTURE'
-  | 'WATER_SUPPLY'
-  | 'ELECTRICITY'
-  | 'WASTE_MANAGEMENT'
-  | 'CULTURAL_HERITAGE'
-  | 'PUBLIC_SAFETY';
+/**
+ * Category code returned by the API DTO (separate from DB category_id UUIDs).
+ * Provisional until backend pin_categories seed data is finalized (Q-12).
+ */
+export type PinCategoryCode = string;
+
+export interface PinCategoryOption {
+  code: PinCategoryCode;
+  label: string;
+}
 
 export type AdministrativeStatus =
   | 'OPEN'
   | 'IN_PROGRESS'
-  | 'RESOLVED';
+  | 'RESOLVED'
+  | 'ARCHIVED';
 
 export type CommunityVerificationState =
-  | 'UNVERIFIED'
-  | 'VERIFIED'
-  | 'DISPUTED';
+  | 'UNCONFIRMED'
+  | 'COMMUNITY_CONFIRMED';
 
 export interface PinItem {
   id: string;
-  type?: PinType;
+  type: PinType;
   title: string;
   description: string;
-  category: PinCategory;
+  category: PinCategoryCode;
   administrativeStatus: AdministrativeStatus;
   communityVerificationState: CommunityVerificationState;
   latitude: number;

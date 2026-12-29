@@ -6,9 +6,10 @@ import type {
   AdministrativeStatus,
   CommunityVerificationState,
   HeritageSite,
-  PinCategory,
+  PinCategoryCode,
   PinItem,
 } from './services/apiTypes';
+import { mockPinCategories } from './services/mockData';
 
 function formatLabel(value: string) {
   return value
@@ -22,7 +23,7 @@ function App() {
   const [pins, setPins] = useState<PinItem[]>([]);
   const [heritageSites, setHeritageSites] = useState<HeritageSite[]>([]);
   const [dataSource, setDataSource] = useState<'mock' | 'api'>('mock');
-  const [category, setCategory] = useState<PinCategory | 'all'>('all');
+  const [category, setCategory] = useState<PinCategoryCode | 'all'>('all');
   const [administrativeStatus, setAdministrativeStatus] = useState<
     AdministrativeStatus | 'all'
   >('all');
@@ -88,16 +89,15 @@ function App() {
           value={category}
           onChange={(e) => {
             setLoading(true);
-            setCategory(e.target.value as PinCategory | 'all');
+            setCategory(e.target.value);
           }}
         >
           <option value="all">All categories</option>
-          <option value="ROAD_INFRASTRUCTURE">Road Infrastructure</option>
-          <option value="WATER_SUPPLY">Water Supply</option>
-          <option value="ELECTRICITY">Electricity</option>
-          <option value="WASTE_MANAGEMENT">Waste Management</option>
-          <option value="CULTURAL_HERITAGE">Cultural Heritage</option>
-          <option value="PUBLIC_SAFETY">Public Safety</option>
+          {mockPinCategories.map((cat) => (
+            <option key={cat.code} value={cat.code}>
+              {cat.label}
+            </option>
+          ))}
         </select>
         <select
           value={administrativeStatus}
@@ -112,6 +112,7 @@ function App() {
           <option value="OPEN">Open</option>
           <option value="IN_PROGRESS">In Progress</option>
           <option value="RESOLVED">Resolved</option>
+          <option value="ARCHIVED">Archived</option>
         </select>
         <select
           value={communityVerificationState}
@@ -123,9 +124,8 @@ function App() {
           }}
         >
           <option value="all">All verification states</option>
-          <option value="VERIFIED">Verified</option>
-          <option value="UNVERIFIED">Unverified</option>
-          <option value="DISPUTED">Disputed</option>
+          <option value="COMMUNITY_CONFIRMED">Community Confirmed</option>
+          <option value="UNCONFIRMED">Unconfirmed</option>
         </select>
       </section>
 
@@ -149,8 +149,8 @@ function App() {
                 <p>{pin.description}</p>
                 <div className="echo-card-footer">
                   {pin.neighborhood} • Community:{' '}
-                  {pin.communityVerificationState} • {pin.confirmations}{' '}
-                  confirmations
+                  {formatLabel(pin.communityVerificationState)} •{' '}
+                  {pin.confirmations} confirmations
                 </div>
               </article>
             ))}
