@@ -14,6 +14,7 @@ export interface EnvConfig {
   NODE_ENV: NodeEnv;
   PORT: number;
   DATABASE_URL: string;
+  CORS_ALLOWED_ORIGINS: string[];
 }
 
 export class EnvValidationError extends Error {
@@ -115,6 +116,74 @@ function parseDatabaseUrl(
   return normalized;
 }
 
+export function validateCorsOrigin(origin: string): string | null {
+  if (origin === '*') {
+    return 'CORS_ALLOWED_ORIGINS must not contain wildcard "*" when credentials are enabled.';
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return `CORS_ALLOWED_ORIGINS entry "${origin}" must be a valid origin URL.`;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return `CORS_ALLOWED_ORIGINS entry "${origin}" must use http:// or https://.`;
+  }
+
+  if (parsed.username !== '' || parsed.password !== '') {
+    return `CORS_ALLOWED_ORIGINS entry "${origin}" must not contain credentials.`;
+  }
+
+  // Exact match against parsed.origin rejects paths, trailing slashes, query
+  // strings, fragments, and non-origin components.
+  if (parsed.origin !== origin) {
+    return `CORS_ALLOWED_ORIGINS entry "${origin}" must be a bare origin without path, query string, or fragment.`;
+  }
+
+  return null;
+}
+
+export function parseCorsAllowedOrigins(
+  value: string | undefined,
+  errors?: string[],
+): string[] {
+  const normalized = value?.trim();
+
+  if (!normalized) {
+    return [];
+  }
+
+  const origins = normalized
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
+  const localErrors: string[] = [];
+
+  for (const origin of origins) {
+    const error = validateCorsOrigin(origin);
+    if (error) {
+      localErrors.push(error);
+    }
+  }
+
+  if (localErrors.length > 0) {
+    if (errors) {
+      errors.push(...localErrors);
+    } else {
+      throw new EnvValidationError(
+        `Invalid environment configuration:\n${localErrors
+          .map((error) => `- ${error}`)
+          .join('\n')}`,
+      );
+    }
+  }
+
+  return Array.from(new Set(origins));
+}
+
 /**
  * Validate environment values from the given source. The raw DATABASE_URL is
  * never included in error messages so credentials cannot be leaked.
@@ -127,6 +196,10 @@ export function parseEnv(
   const NODE_ENV = parseNodeEnv(source.NODE_ENV, errors);
   const PORT = parsePort(source.PORT, errors);
   const DATABASE_URL = parseDatabaseUrl(source.DATABASE_URL, errors);
+  const CORS_ALLOWED_ORIGINS = parseCorsAllowedOrigins(
+    source.CORS_ALLOWED_ORIGINS,
+    errors,
+  );
 
   if (errors.length > 0) {
     throw new EnvValidationError(
@@ -140,6 +213,7 @@ export function parseEnv(
     NODE_ENV,
     PORT,
     DATABASE_URL,
+    CORS_ALLOWED_ORIGINS,
   };
 }
 

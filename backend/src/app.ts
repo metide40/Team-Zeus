@@ -1,88 +1,87 @@
-import express from 'express';
+import express, { type Express } from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 
-import { checkDatabase } from './config/database';
+import {
+  parseCorsAllowedOrigins,
+  validateCorsOrigin,
+} from './config/env';
 import { swaggerSpec } from './config/swagger';
+import { errorMiddleware } from './middleware/error.middleware';
+import { notFoundMiddleware } from './middleware/not-found.middleware';
+import { requestIdMiddleware } from './middleware/request-id.middleware';
+import { createApiRouter, type ApiRouterOptions } from './routes';
 
-const app = express();
+export interface CreateAppOptions extends ApiRouterOptions {
+  allowedOrigins?: string[];
+}
 
-app.use(cors());
-app.use(express.json());
+export function createCorsOptions(
+  allowedOrigins: string[],
+): cors.CorsOptions {
+  for (const origin of allowedOrigins) {
+    const trimmed = origin.trim();
+    const error =
+      trimmed !== origin
+        ? `CORS_ALLOWED_ORIGINS entry "${origin}" must not contain leading or trailing whitespace.`
+        : validateCorsOrigin(origin);
 
-// Swagger documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-
-app.get('/api-docs.json', (_req, res) => {
-  res.status(200).json(swaggerSpec);
-});
-
-/**
- * @swagger
- * /health:
- *   get:
- *     summary: Check API health
- *     description: Checks whether the EchoMap Jimma API is running.
- *     tags: [System]
- *     responses:
- *       200:
- *         description: API is running successfully.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: EchoMap Jimma API is running
- *                 timestamp:
- *                   type: string
- *                   format: date-time
- */
-app.get('/api/v1/health', (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'EchoMap Jimma API is running',
-    timestamp: new Date().toISOString(),
-  });
-});
-
-/**
- * @swagger
- * /health/database:
- *   get:
- *     summary: Check database health
- *     description: Checks connectivity to the PostgreSQL database.
- *     tags: [System]
- *     responses:
- *       200:
- *         description: Database connection is healthy.
- *       503:
- *         description: Database connection is unavailable.
- */
-app.get('/api/v1/health/database', async (_req, res) => {
-  try {
-    await checkDatabase();
-
-    res.status(200).json({
-      success: true,
-      message: 'Database connection is healthy',
-      database: 'connected',
-      timestamp: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error('Database health check failed:', error);
-
-    res.status(503).json({
-      success: false,
-      message: 'Database connection is unavailable',
-      database: 'disconnected',
-      timestamp: new Date().toISOString(),
-    });
+    if (error) {
+      throw new Error(error);
+    }
   }
-});
+
+  const allowedSet = new Set(allowedOrigins);
+
+  return {
+    credentials: true,
+    origin: (origin, callback) => {
+      // Allow non-browser requests with no Origin header (e.g., curl, health checks).
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      if (allowedSet.has(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(null, false);
+    },
+  };
+}
+
+function getDefaultAllowedOrigins(): string[] {
+  return parseCorsAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  const app = express();
+  const allowedOrigins =
+    options.allowedOrigins ?? getDefaultAllowedOrigins();
+
+  app.use(requestIdMiddleware);
+  app.use(cors(createCorsOptions(allowedOrigins)));
+  app.use(express.json());
+
+  // Swagger documentation
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+  app.get('/api-docs.json', (_req, res) => {
+    res.status(200).json(swaggerSpec);
+  });
+
+  // Central API v1 router
+  app.use('/api/v1', createApiRouter({ checkDatabase: options.checkDatabase }));
+
+  // 404 and centralized error handling
+  app.use(notFoundMiddleware);
+  app.use(errorMiddleware);
+
+  return app;
+}
+
+const app = createApp();
 
 export default app;
