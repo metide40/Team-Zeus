@@ -11,10 +11,10 @@ export type HeritageStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export type DashboardPage =
   | 'overview'
-  | 'moderation'
+  | 'moderation' | 'pins'
   | 'heritage'
   | 'users'
-  | 'audit-logs';
+  | 'audit-logs' | 'settings';
 
 export interface User {
   id: string;

@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { mockFlagsResponse, mockOverviewResponse } from './data/mockDashboard';
+import { PinsView } from './features/pins/PinsView';
+import { SettingsView } from './features/settings/SettingsView';
 import type { DashboardPage } from './types/api';
 
 const PAGE_TITLES: Record<DashboardPage, string> = {
   overview: 'Overview',
   moderation: 'Moderation Queue',
+  pins: 'Pins',
   heritage: 'Heritage Review',
   users: 'Users & Roles',
   'audit-logs': 'Audit Logs',
+  settings: 'Settings',
 };
 
 export function App() {
@@ -75,9 +79,16 @@ export function App() {
             </>
           )}
 
-          {activePage !== 'overview' && activePage !== 'moderation' && (
-            <p>Shell ready. Full workflow will be added in later phases once APIs are ready.</p>
-          )}
+          {activePage === 'pins' && <PinsView />}
+
+          {activePage === 'settings' && <SettingsView />}
+
+          {activePage !== 'overview' &&
+            activePage !== 'moderation' &&
+            activePage !== 'pins' &&
+            activePage !== 'settings' && (
+              <p>Shell ready. Full workflow will be added in later phases once APIs are ready.</p>
+            )}
         </section>
       </main>
     </div>

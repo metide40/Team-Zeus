@@ -29,9 +29,18 @@ export const mockFlagsResponse: ApiResponse<PinFlag[]> = {
       status: 'UNDER_REVIEW',
       createdAt: '2026-12-22T08:15:00Z',
     },
+    {
+      id: 'flag-3',
+      pinId: 'pin-103',
+      pinTitle: 'Blocked drainage near Hermata',
+      pinType: 'PROBLEM',
+      reason: 'Needs moderator verification',
+      status: 'OPEN',
+      createdAt: '2026-12-23T14:20:00Z',
+    },
   ],
   meta: {
-    total: 2,
+    total: 3,
     cursor: null,
   },
 };
