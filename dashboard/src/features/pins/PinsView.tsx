@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import { mockFlagsResponse } from '../../data/mockDashboard';
+import { mockPinsResponse, type PinType } from '../../data/mockDashboard';
 
-const ADMIN_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'] as const;
+const ALLOWED_STATUSES_BY_TYPE: Record<PinType, readonly string[]> = {
+  PROBLEM: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'],
+  COMMUNITY_UPDATE: ['OPEN', 'ARCHIVED'],
+  CULTURAL_PLACE: ['OPEN', 'ARCHIVED'],
+};
+
 const VISIBILITY_OPTIONS = ['PUBLIC', 'HIDDEN', 'REMOVED'] as const;
 
 export function PinsView() {
@@ -12,11 +17,17 @@ export function PinsView() {
   const [reason, setReason] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const pins = mockFlagsResponse.data.filter((item) =>
-    item.pinTitle.toLowerCase().includes(search.toLowerCase())
+  const query = search.trim().toLowerCase();
+  const pins = mockPinsResponse.data.filter(
+    (item) =>
+      item.title.toLowerCase().includes(query) ||
+      item.neighborhood.toLowerCase().includes(query)
   );
 
-  const selectedPin = pins.find((p) => p.pinId === selectedPinId) ?? null;
+  const selectedPin = pins.find((p) => p.id === selectedPinId) ?? null;
+  const allowedStatuses = selectedPin
+    ? ALLOWED_STATUSES_BY_TYPE[selectedPin.pinType]
+    : ALLOWED_STATUSES_BY_TYPE.PROBLEM;
 
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,7 +36,7 @@ export function PinsView() {
       return;
     }
     setStatusMessage(
-      `Sample mode: would set ${selectedPin?.pinId} to ${newStatus} (${visibility}) — reason: "${reason.trim()}"`
+      `Sample mode: would set ${selectedPin?.id} (${selectedPin?.pinType}) to ${newStatus} (visibility: ${visibility}) — reason: "${reason.trim()}"`
     );
     setReason('');
   };
@@ -55,23 +66,27 @@ export function PinsView() {
           <tr>
             <th scope="col">Pin ID</th>
             <th scope="col">Title</th>
+            <th scope="col">Neighborhood</th>
             <th scope="col">Type</th>
-            <th scope="col">Flag Status</th>
+            <th scope="col">Admin Status</th>
             <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
           {pins.map((pin) => (
-            <tr key={pin.pinId}>
-              <td>{pin.pinId}</td>
-              <td>{pin.pinTitle}</td>
+            <tr key={pin.id}>
+              <td>{pin.id}</td>
+              <td>{pin.title}</td>
+              <td>{pin.neighborhood}</td>
               <td>{pin.pinType}</td>
-              <td>{pin.status}</td>
+              <td>{pin.administrativeStatus}</td>
               <td>
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedPinId(pin.pinId);
+                    setSelectedPinId(pin.id);
+                    setNewStatus(pin.administrativeStatus);
+                    setVisibility(pin.visibility);
                     setStatusMessage(null);
                   }}
                 >
@@ -94,16 +109,16 @@ export function PinsView() {
             background: 'var(--bg-page)',
           }}
         >
-          <h2>Inspect: {selectedPin.pinTitle}</h2>
+          <h2>Inspect: {selectedPin.title}</h2>
           <p style={{ marginBottom: '0.75rem' }}>
-            Note: visibility and administrativeStatus are managed separately.
+            Type: <strong>{selectedPin.pinType}</strong> — visibility and administrativeStatus are managed separately.
           </p>
 
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
             <label>
               Admin Status:{' '}
               <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
-                {ADMIN_STATUSES.map((s) => (
+                {allowedStatuses.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
