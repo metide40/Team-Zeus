@@ -173,4 +173,9 @@ th {
     flex-direction: row;
     flex-wrap: wrap;
   }
+
+  .page-title,
+  main h1 {
+    padding-top: 0.75rem;
+  }
 }

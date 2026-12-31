@@ -8,9 +8,11 @@ interface SidebarProps {
 const NAV_ITEMS: { id: DashboardPage; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'moderation', label: 'Moderation Queue' },
+  { id: 'pins', label: 'Pins' },
   { id: 'heritage', label: 'Heritage Review' },
   { id: 'users', label: 'Users & Roles' },
   { id: 'audit-logs', label: 'Audit Logs' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export function Sidebar({ activePage, onSelectPage }: SidebarProps) {
