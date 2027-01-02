@@ -23,14 +23,15 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const baseUrl =
     import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+ const { headers: customHeaders, ...restOptions } = options;
 
   const response = await fetch(`${baseUrl}${path}`, {
+    ...restOptions,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...customHeaders,
     },
-    ...options,
   });
 
   if (!response.ok) {
